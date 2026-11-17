@@ -84,9 +84,14 @@ A video in a shadow root or slotted into a custom element SHALL get a visible co
 
 ### Requirement: Survives page changes
 
-When the page removes the controller but keeps the video, the controller SHALL come back by the next time the video comes into view.
+When the page removes the controller's box, or moves the video out of it, the controller SHALL come back when the video next loads, plays, or comes into view.
 
 #### Scenario: Player rebuilt
 
 - **WHEN** the page rebuilds the player markup and drops the controller
 - **THEN** the controller returns when the video next comes into view
+
+#### Scenario: Video switched in place
+
+- **WHEN** the page loads another video into the same element and drops the old box
+- **THEN** the controller returns on the new video

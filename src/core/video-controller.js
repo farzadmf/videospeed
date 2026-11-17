@@ -346,13 +346,18 @@ export class VideoController {
     }
   }
 
-  /** Put the controller back when the page dropped it with its player markup. */
+  /** Place the controller again when the page dropped its box, or moved the video out of it. */
   restorePlacement() {
-    if (!this.placement || this.wrapperDiv.isConnected || !this.video.isConnected) {
+    if (!this.placement || !this.video.isConnected) {
       return;
     }
 
-    logger.debug('[placement] controller was removed with the player markup; placing it again');
+    const inPlace = this.wrapperDiv.isConnected && this.placement.box.contains(this.video);
+    if (inPlace) {
+      return;
+    }
+
+    logger.debug('[placement] the player box no longer holds the video; placing the controller again');
     this.insertIntoDOM(document, this.wrapperDiv);
 
     // The new place can differ, or be the page root when the player no longer renders it.
@@ -454,6 +459,12 @@ export class VideoController {
         mediaEventAction.call(this, event);
       };
       this.video.addEventListener('seeked', this.handleSeek, { signal: this.signal });
+    }
+
+    // A site that switches videos in place (YouTube) can drop the box with the
+    // controller in it while the video stays in view, so the in-view check misses it.
+    for (const type of ['loadstart', 'play']) {
+      this.video.addEventListener(type, () => this.restorePlacement(), { signal: this.signal });
     }
 
     /**
