@@ -13,7 +13,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@shared': path.resolve(__dirname, 'src', 'shared'),
-      '@key-codes': path.resolve(__dirname, 'src', 'ui', 'options', 'helpers', 'key-codes.js'),
+      '@key-codes': path.resolve(__dirname, 'src', 'shared', 'key-codes.js'),
     },
   },
   build: {

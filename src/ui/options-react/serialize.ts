@@ -1,6 +1,6 @@
 import { REG_STRIP } from '@shared/constants';
 
-import { KeyBinding, LeaderBinding, Settings } from './use-options';
+import { KeyBinding, Settings } from './use-options';
 
 // Mirrors the vanilla save.js: strip trailing/leading whitespace per line so the
 // stored blacklist matches what the content script expects.
@@ -33,11 +33,11 @@ export function validateBlacklist(blacklist: string[]): string | null {
   return null;
 }
 
-// Drops falsey modifiers and default-equal values so stored bindings match the
-// shape the vanilla page produced (booleans absent when false, value omitted
-// when it equals the action default).
-function normalizeBinding<T extends KeyBinding | LeaderBinding>(binding: T): T {
-  const out = { action: binding.action, code: binding.code } as T;
+// Drops falsey modifiers and default-equal values, so stored bindings keep their
+// existing shape: booleans absent when false, value omitted when it equals the
+// action default.
+function normalizeKeyBinding(binding: KeyBinding): KeyBinding {
+  const out: KeyBinding = { action: binding.action, code: binding.code };
 
   if (binding.alt) {
     out.alt = true;
@@ -48,12 +48,6 @@ function normalizeBinding<T extends KeyBinding | LeaderBinding>(binding: T): T {
   if (binding.ctrl) {
     out.ctrl = true;
   }
-
-  return out;
-}
-
-function normalizeKeyBinding(binding: KeyBinding): KeyBinding {
-  const out = normalizeBinding(binding);
 
   if (binding.predefined) {
     out.predefined = true;
@@ -74,6 +68,5 @@ export function serialize(draft: Settings): Settings {
     ...draft,
     blacklist: normalizeBlacklist(draft.blacklist),
     keyBindings: draft.keyBindings.map(normalizeKeyBinding),
-    leaderBindings: draft.leaderBindings.map((b) => normalizeBinding(b)),
   };
 }

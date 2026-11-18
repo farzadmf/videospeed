@@ -6,7 +6,7 @@ Read the matching doc before troubleshooting or adding a feature.
 - `TODO.md` — planned work not yet started.
 - `../src/AGENTS.md` — `src/` architecture: Chrome worlds, build, popup messaging, frame coordinator.
 - `../firefox-compatibility-issues.md` — what blocks a Firefox port.
-- `../tutorials/` — interactive explainers for concepts the extension uses (anchor positioning, leader coordination); run with `npm run tutorials`.
+- `../tutorials/` — interactive explainers for concepts the extension uses (such as anchor positioning); run with `npm run tutorials`.
 - `../.claude/skills/sync-upstream/SKILL.md` — how to sync upstream commits.
 
 ## Upstream bookmarks

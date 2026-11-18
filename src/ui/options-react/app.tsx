@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 
 import { Faq } from './components/faq';
 import { KeyBindings } from './components/key-bindings';
-import { LeaderModeSection } from './components/leader-mode';
 import { OtherSettings } from './components/other-settings';
 import { Section } from './components/section';
 import { SiteSettings } from './components/site-settings';
@@ -106,9 +105,6 @@ export const App = () => {
       <div className="flex w-full flex-col gap-3">
         <Section title="Key Bindings">
           <KeyBindings settings={draft} update={edit} />
-        </Section>
-        <Section title="Leader Mode">
-          <LeaderModeSection settings={draft} update={edit} />
         </Section>
         <Section title="Other Settings">
           <OtherSettings settings={draft} update={edit} />

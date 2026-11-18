@@ -16,19 +16,13 @@ export type KeyBinding = {
   value2?: number;
 };
 
-export type LeaderBinding = Omit<KeyBinding, 'predefined' | 'value' | 'value2'>;
-
-export type LeaderKey = { code: string; alt?: boolean; shift?: boolean; ctrl?: boolean };
-
 export type SpbCategory = { name: string; color: string; should_skip: boolean };
 
 // VSC_DEFAULTS literal infers types too narrowly (missing optional modifiers,
 // widened enums). Declare the real stored shape explicitly; the defaults still
 // supply the values, so the two stay aligned at the one call site that reads them.
-export type Settings = Omit<typeof VSC_DEFAULTS, 'keyBindings' | 'leaderBindings' | 'leaderKey' | 'sites' | 'theme'> & {
+export type Settings = Omit<typeof VSC_DEFAULTS, 'keyBindings' | 'sites' | 'theme'> & {
   keyBindings: KeyBinding[];
-  leaderBindings: LeaderBinding[];
-  leaderKey: LeaderKey;
   theme: Theme;
   sites: {
     youtube: {

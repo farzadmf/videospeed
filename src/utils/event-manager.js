@@ -24,8 +24,6 @@ export class EventManager {
     this.listeners = new Map();
     this.coolDown = false;
 
-    this.leaderKeyHeld = false;
-
     // Event deduplication to prevent duplicate key processing
     this.lastKeyEventSignature = null;
 
@@ -97,10 +95,6 @@ export class EventManager {
    * @private
    */
   handleKeyUp(event) {
-    if (event.key === 'q') {
-      this.leaderKeyHeld = false;
-    }
-
     const actionItem = this.config.getActionByKeyEvent(event);
 
     if (actionItem) {
@@ -123,13 +117,6 @@ export class EventManager {
    */
   handleKeyDown(event) {
     const { key } = event;
-
-    // if (event.key !== 'q' && !this.leaderKeyHeld) return;
-    // if (event.key === 'q' && this.leaderKeyHeld) return;
-    //
-    // if (event.key === 'q') {
-    //   this.leaderKeyHeld = true;
-    // }
 
     // IME composition guard (CJK input). Chrome reports key 'Process' where
     // older engines used the deprecated keyCode 229.

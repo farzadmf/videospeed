@@ -7,8 +7,6 @@ import { format } from 'date-fns';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const __dist = path.join(__dirname, '..', 'dist');
-const __dist_ui = path.join(__dist, 'ui');
 
 const isWatch = process.argv.includes('--watch');
 
@@ -73,8 +71,6 @@ async function build() {
       ...common,
       entryPoints: {
         'styles/inject_new': 'src/styles/inject_new.css',
-        'ui/options/options': 'src/ui/options/options.js',
-        'ui/options/options-html': 'src/ui/options/options.html',
         background: 'src/background.js',
         'content-bridge': 'src/entries/content-bridge.js',
         inject: 'src/entries/inject-entry.js',
@@ -101,18 +97,6 @@ async function build() {
             build.onLoad({ filter: /(shadow_new|flash_ring)\.css$/ }, async (args) => {
               const contents = await fs.readFile(args.path, 'utf8');
               return { contents, loader: 'text' };
-            });
-          },
-        },
-        {
-          name: 'rename-files',
-          setup(build) {
-            build.onEnd(async () => {
-              const rename = async (name, ext) => {
-                const dir = path.join(__dist_ui, name);
-                await fs.move(path.join(dir, `${name}-${ext}.${ext}`), path.join(dir, `${name}.${ext}`), { overwrite: true });
-              };
-              await rename('options', 'html');
             });
           },
         },

@@ -31,16 +31,6 @@ export const VSC_DEFAULTS = {
   // The ring that shows which video a popup action reached
   flashRing: { color: '#4ea1ff', failureColor: '#f59e0b', width: 5 },
   forceLastSavedSpeed: true,
-  // Key that enters leader mode. Same shape as a keyBindings entry's key part:
-  // a physical `code` plus optional modifier flags.
-  leaderKey: { code: 'KeyQ' },
-  // Key -> action, run while in leader mode. One example binding; users add
-  // their own. Modifiers (ctrl/shift/alt) are optional per binding.
-  leaderBindings: [{ action: ACTIONS.display, code: 'KeyV' }],
-  // How leader mode ends: 'timer' auto-exits after leaderTimeout ms of
-  // inactivity; 'key' stays until Escape or the leader key is pressed again.
-  leaderExit: 'timer',
-  leaderTimeout: 2000,
   keyBindings: [
     { action: ACTIONS.display, code: 'KeyV', predefined: true, shift: true, ctrl: true },
     { action: ACTIONS.fast, code: 'KeyG', predefined: true },

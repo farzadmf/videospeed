@@ -9,7 +9,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@shared/*": ["./src/shared/*"],
-      "@key-codes": ["./src/ui/options/helpers/key-codes.js"]
+      "@key-codes": ["./src/shared/key-codes.js"]
     },
 
     /* Bundler mode */
