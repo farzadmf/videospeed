@@ -1,6 +1,8 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 
+import { ACTIVATION_KEYS, useKeyboardFocusOnControl } from '../use-keyboard-focus';
+
 const FLASH_MS = 200;
 const FLASH_CLASS = '!bg-warning !text-warning-content';
 
@@ -48,7 +50,9 @@ export const HotkeyButton = ({
     timer.current = setTimeout(() => setFlashing(false), FLASH_MS);
   };
 
-  useHotkey({ key: hotkey }, () => fire(onTrigger));
+  const yieldToFocus = useKeyboardFocusOnControl() && ACTIVATION_KEYS.has(hotkey);
+
+  useHotkey({ key: hotkey }, () => fire(onTrigger), { enabled: !yieldToFocus });
   useHotkey({ key: hotkey, shift: true }, () => fire(onShiftTrigger ?? onTrigger), { enabled: !!onShiftTrigger });
 
   const onClick = () => fire(shiftHeld && onShiftTrigger ? onShiftTrigger : onTrigger);

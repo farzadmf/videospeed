@@ -2,15 +2,16 @@ import { useHotkey } from '@tanstack/react-hotkeys';
 import { useEffect, useState } from 'react';
 
 import { nextTheme } from '../theme';
-import { VideoAction, VscStatus, getStatus } from './chrome-api';
+import { VideoAction, VscStatus, getStatus, openOptions } from './chrome-api';
 import { Footer } from './components/footer';
 import { Section } from './components/section';
 import { ShortcutsView } from './components/shortcuts-view';
 import { SpeedControls } from './components/speed-controls';
 import { VideoList } from './components/video-list';
 import { noticeForOutcome, useNotice } from './notice';
-import { HELP_KEY, REVEAL_KEY, TOGGLE_CONTROLLER_KEY } from './shortcuts';
+import { HELP_KEY, OPTIONS_KEY, REVEAL_KEY, TOGGLE_CONTROLLER_KEY } from './shortcuts';
 import { useInventory } from './use-inventory';
+import { useKeyboardFocusOnControl } from './use-keyboard-focus';
 import { useSelection } from './use-selection';
 import { useSettings } from './use-settings';
 
@@ -54,7 +55,9 @@ export const App = () => {
     }
   };
 
-  useHotkey({ key: REVEAL_KEY }, () => actOnSelected({ name: 'reveal' }));
+  const focusOnControl = useKeyboardFocusOnControl();
+  useHotkey({ key: REVEAL_KEY }, () => actOnSelected({ name: 'reveal' }), { enabled: !focusOnControl });
+  useHotkey({ key: OPTIONS_KEY }, openOptions);
   useHotkey({ key: TOGGLE_CONTROLLER_KEY }, () => actOnSelected({ name: 'display' }));
 
   // Flash the video the popup opened on, and each video the selection moves to, so the

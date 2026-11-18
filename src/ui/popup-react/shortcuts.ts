@@ -20,6 +20,7 @@ export const ADVANCE_ARROW = 'ArrowRight';
 export const ADVANCE_KEY = 'L';
 export const FASTER_KEY = '=';
 export const HELP_KEY = '/';
+export const OPTIONS_KEY = 'O';
 export const PLAY_PAUSE_KEY = 'Space';
 export const REVEAL_KEY = 'Enter';
 export const REWIND_ARROW = 'ArrowLeft';
@@ -45,5 +46,6 @@ export const HELP_ROWS = [
   { desc: 'Select previous video', keys: `${label(SELECT_PREVIOUS_KEY)} / ${label(SELECT_PREVIOUS_ARROW)}` },
   { desc: 'Scroll the video into view', keys: label(REVEAL_KEY) },
   { desc: 'Show / hide its controller', keys: label(TOGGLE_CONTROLLER_KEY) },
+  { desc: 'Open settings', keys: label(OPTIONS_KEY) },
   { desc: 'Toggle this help', keys: label(`Shift+${HELP_KEY}`) },
 ];
