@@ -1,6 +1,7 @@
 import { formatSpeed } from '../shared/constants.js';
 import { ControlsManager } from '../ui/controls-manager.js';
 import { FlashRing, pulse } from '../ui/flash-ring.js';
+import { claimTitle, clearTitleProgress, releaseTitle, showTitleProgress } from '../ui/page-title.js';
 import { placeInPlayer } from '../ui/player-box.js';
 import { ShadowDOMManager } from '../ui/shadow-dom-manager.js';
 import { logger } from '../utils/logger.js';
@@ -24,8 +25,6 @@ export class VideoController {
       return target.vsc;
     }
 
-    this.documentTitle = document.title;
-
     this.video = target;
     this.parent = target.parentElement || parent;
     this.config = config;
@@ -38,8 +37,6 @@ export class VideoController {
     this.targetObserver = null;
     this.intersectionObserver = null;
     this.videoResizeObserver = null;
-    this.titleObserver = null;
-    this.isInternalTitleUpdate = false;
     this.controllerDiv = null;
     // Null when anchor positioning is off: the ring has no anchor to follow.
     this.flashRing = null;
@@ -467,6 +464,12 @@ export class VideoController {
       this.video.addEventListener(type, () => this.restorePlacement(), { signal: this.signal });
     }
 
+    // The title shows the video that played last; one already playing at attach counts.
+    this.video.addEventListener('play', () => claimTitle(this), { signal: this.signal });
+    if (!this.video.paused) {
+      claimTitle(this);
+    }
+
     /**
      * Handle timeupdate to display a progress bar.
      * @param {Event} event - Time update event
@@ -611,26 +614,6 @@ export class VideoController {
     this.videoResizeObserver.observe(this.video);
   }
 
-  setupTitleObserver() {
-    if (this.titleObserver) {
-      return;
-    }
-
-    this.titleObserver = new MutationObserver(() => {
-      if (!this.isInternalTitleUpdate) {
-        this.documentTitle = document.title;
-      }
-    });
-
-    const titleElement = document.querySelector('title');
-    if (titleElement) {
-      this.titleObserver.observe(titleElement, { childList: true });
-    } else if (document.head) {
-      // No <title> yet (some SPAs/iframes); watch <head> so we catch one when it's added.
-      this.titleObserver.observe(document.head, { childList: true });
-    }
-  }
-
   // Anchor mode skips the scroll and resize listeners, as setupVideoResizeObserver does.
   startScrollListener() {
     if (this.shadowManager.anchorPositioning) {
@@ -660,7 +643,6 @@ export class VideoController {
     this.setupMutationObserver();
     this.setupIntersectionObserver();
     this.setupVideoResizeObserver();
-    this.setupTitleObserver();
   }
 
   stopHandlers() {
@@ -677,7 +659,6 @@ export class VideoController {
     this.targetObserver?.disconnect();
     this.intersectionObserver?.disconnect();
     this.videoResizeObserver?.disconnect();
-    this.titleObserver?.disconnect();
 
     this.targetObserver = null;
     this.intersectionObserver = null;
@@ -709,6 +690,7 @@ export class VideoController {
     // Remove DOM element
     this.wrapperDiv?.remove();
     this.flashRing?.remove();
+    releaseTitle(this);
 
     this.shadowManager.disableAnchorPositioning();
 
@@ -850,13 +832,11 @@ export class VideoController {
     const progress = currentTime / duration;
     const percent = ((Number(progress) || 0) * 100).toFixed(1);
 
-    this.isInternalTitleUpdate = true;
     if (progress > 0.0001 && progress < 1.0 && this.isVisible && !this.video.loop) {
-      document.title = `(${percent}%) ${this.documentTitle}`;
+      showTitleProgress(this, percent);
     } else {
-      document.title = this.documentTitle;
+      clearTitleProgress(this);
     }
-    setTimeout(() => (this.isInternalTitleUpdate = false), 50);
 
     // this.shadowManager.controllerDiv.style.display = 'flex';
     this.shadowManager.progress({ percent, hourAlwaysVisible });
