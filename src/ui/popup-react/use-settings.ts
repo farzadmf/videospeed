@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 
 import { Theme, applyTheme } from '../theme';
+import { KeyBinding } from './use-binding-key';
 
 export type PopupProgress = 'all' | 'selected';
 
 type Settings = {
   enabled: boolean;
   fasterStep: number;
+  pipBinding: KeyBinding | null;
   popupPausedMarker: boolean;
   popupProgress: PopupProgress;
   slowerStep: number;
@@ -16,6 +18,7 @@ type Settings = {
 const DEFAULTS: Settings = {
   enabled: true,
   fasterStep: 0.1,
+  pipBinding: null,
   popupPausedMarker: true,
   popupProgress: 'selected',
   slowerStep: 0.1,
@@ -40,6 +43,7 @@ export function useSettings() {
       setSettings({
         enabled: storage.enabled !== false,
         fasterStep: stepValue(bindings, 'faster', DEFAULTS.fasterStep),
+        pipBinding: bindings.find((kb: { action?: { name?: string } }) => kb.action?.name === 'pip_toggle') ?? null,
         popupPausedMarker: storage.popupPausedMarker !== false,
         popupProgress: storage.popupProgress === 'all' ? 'all' : 'selected',
         slowerStep: stepValue(bindings, 'slower', DEFAULTS.slowerStep),

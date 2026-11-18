@@ -10,6 +10,7 @@ import { SpeedControls } from './components/speed-controls';
 import { VideoList } from './components/video-list';
 import { noticeForOutcome, useNotice } from './notice';
 import { HELP_KEY, OPTIONS_KEY, REVEAL_KEY, TOGGLE_CONTROLLER_KEY } from './shortcuts';
+import { formatBinding, useBindingKey } from './use-binding-key';
 import { useInventory } from './use-inventory';
 import { useKeyboardFocusOnControl } from './use-keyboard-focus';
 import { useSelection } from './use-selection';
@@ -58,6 +59,9 @@ export const App = () => {
   const focusOnControl = useKeyboardFocusOnControl();
   useHotkey({ key: REVEAL_KEY }, () => actOnSelected({ name: 'reveal' }), { enabled: !focusOnControl });
   useHotkey({ key: OPTIONS_KEY }, openOptions);
+  useBindingKey(settings.pipBinding, () => actOnSelected({ name: 'pip_toggle' }));
+
+  const pipRow = settings.pipBinding && { desc: 'Picture-in-picture', keys: formatBinding(settings.pipBinding) };
   useHotkey({ key: TOGGLE_CONTROLLER_KEY }, () => actOnSelected({ name: 'display' }));
 
   // Flash the video the popup opened on, and each video the selection moves to, so the
@@ -104,7 +108,7 @@ export const App = () => {
   return (
     <div className="bg-base-500 text-base-content w-96">
       <div className="grid">
-        {showHelp && <ShortcutsView onClose={() => setShowHelp(false)} />}
+        {showHelp && <ShortcutsView extraRows={pipRow ? [pipRow] : []} onClose={() => setShowHelp(false)} />}
 
         {!showHelp && (
           <div className="col-start-1 row-start-1">

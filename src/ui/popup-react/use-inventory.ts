@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { CommandOutcome, FrameSnapshot, MediaEntry, VideoAction, connectInventory } from './chrome-api';
+import {
+  CommandOutcome,
+  FrameSnapshot,
+  MediaEntry,
+  VideoAction,
+  connectInventory,
+  sendCommandWithGesture,
+} from './chrome-api';
 
 // A frame heartbeats every 1 s. A page can remove a frame without it saying goodbye,
 // so a frame silent this long is dropped; the margin covers a slow heartbeat.
@@ -14,6 +21,9 @@ const SETTLE_MS = 150;
 // A frame answers a command within milliseconds; this long with no answer means the
 // frame that owned the video is gone.
 const NO_ANSWER_MS = 1500;
+
+// Actions the page allows only during a user gesture in its frame.
+const GESTURE_ACTIONS = new Set(['pip_toggle']);
 
 export type VideoItem = MediaEntry & {
   frameToken: string;
@@ -136,7 +146,7 @@ export function useInventory(onOutcome: (outcome: CommandOutcome, label: string)
       },
     });
 
-    send.current = (target, action) => {
+    send.current = async (target, action) => {
       const commandId = nextCommandId++;
 
       // Only the frame that owns the target answers. If that frame is gone, nothing
@@ -149,7 +159,15 @@ export function useInventory(onOutcome: (outcome: CommandOutcome, label: string)
         }, NO_ANSWER_MS)
       );
 
-      connection.sendCommand(commandId, target, action);
+      if (!GESTURE_ACTIONS.has(action.name)) {
+        connection.sendCommand(commandId, target, action);
+        return;
+      }
+
+      const ran = await sendCommandWithGesture(commandId, target, action);
+      if (!ran) {
+        connection.sendCommand(commandId, target, action);
+      }
     };
 
     const prune = setInterval(() => {

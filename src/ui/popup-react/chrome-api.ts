@@ -115,6 +115,33 @@ export function connectInventory({ onOutcome, onSnapshot }: InventoryHandlers) {
   };
 }
 
+/**
+ * Send a command through executeScript, which carries the popup key press into the
+ * page as a user gesture; PiP needs one. activeTab does not reach cross-origin frames.
+ * @returns whether the script ran; the outcome comes back on the port
+ */
+export async function sendCommandWithGesture(commandId: number, target: string, action: VideoAction) {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id === undefined) {
+    return false;
+  }
+
+  const message = { action, commandId, target, type: MESSAGE_TYPES.INVENTORY_COMMAND };
+  try {
+    await chrome.scripting.executeScript({
+      args: [message],
+      func: (detail) => {
+        document.documentElement.dispatchEvent(new CustomEvent('VSC_MESSAGE', { detail }));
+      },
+      target: { allFrames: true, tabId: tab.id },
+      world: 'MAIN',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type VscStatus =
   | { reachable: false }
   | { abort: boolean; controllerCount: number; initialized: boolean; reachable: true };

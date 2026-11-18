@@ -30,6 +30,8 @@ function actionLabel(action: VideoAction): string {
       return 'Show / hide';
     case 'pause':
       return 'Play';
+    case 'pip_toggle':
+      return 'Picture-in-picture';
     case 'rewind':
       return 'Rewind';
     default:

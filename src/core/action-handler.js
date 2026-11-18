@@ -518,17 +518,18 @@ export class ActionHandler {
       return false;
     }
 
-    if (document.pictureInPictureElement) {
-      document.exitPictureInPicture();
-    } else {
-      if (video.disablePictureInPicture) {
-        return false;
-      }
-
-      video.requestPictureInPicture();
+    // Not document: the top frame also controls videos in same-origin frames.
+    const doc = video.ownerDocument;
+    if (doc.pictureInPictureElement === video) {
+      return doc.exitPictureInPicture().then(() => true);
     }
 
-    return true;
+    if (video.disablePictureInPicture) {
+      return false;
+    }
+
+    // Returned so a popup command can report a refusal.
+    return video.requestPictureInPicture().then(() => true);
   }
 
   /**
