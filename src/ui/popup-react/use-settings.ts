@@ -2,14 +2,25 @@ import { useEffect, useState } from 'react';
 
 import { Theme, applyTheme } from '../theme';
 
+export type PopupProgress = 'all' | 'selected';
+
 type Settings = {
   enabled: boolean;
-  slowerStep: number;
   fasterStep: number;
+  popupPausedMarker: boolean;
+  popupProgress: PopupProgress;
+  slowerStep: number;
   theme: Theme;
 };
 
-const DEFAULTS: Settings = { enabled: true, slowerStep: 0.1, fasterStep: 0.1, theme: 'system' };
+const DEFAULTS: Settings = {
+  enabled: true,
+  fasterStep: 0.1,
+  popupPausedMarker: true,
+  popupProgress: 'selected',
+  slowerStep: 0.1,
+  theme: 'system',
+};
 
 // The stored keyBindings entry's action is an object, so match by action.name.
 function stepValue(bindings: { action?: { name?: string }; value?: unknown }[], name: string, fallback: number) {
@@ -28,8 +39,10 @@ export function useSettings() {
       applyTheme(theme);
       setSettings({
         enabled: storage.enabled !== false,
-        slowerStep: stepValue(bindings, 'slower', DEFAULTS.slowerStep),
         fasterStep: stepValue(bindings, 'faster', DEFAULTS.fasterStep),
+        popupPausedMarker: storage.popupPausedMarker !== false,
+        popupProgress: storage.popupProgress === 'all' ? 'all' : 'selected',
+        slowerStep: stepValue(bindings, 'slower', DEFAULTS.slowerStep),
         theme,
       });
     });

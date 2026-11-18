@@ -67,6 +67,13 @@
   }
 }
 
+/* A solid outline as well as the glow: a glow alone disappears on a light video. */
+:host(.vsc-paused) #vsc-pill {
+  box-shadow: #f59e0bb3 0 0 5px 2px;
+  outline: 2px solid #f59e0b;
+  outline-offset: 1px;
+}
+
 #vsc-progress-lines {
   --prog-height: 5px;
 

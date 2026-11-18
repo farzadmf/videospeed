@@ -116,6 +116,8 @@ export const App = () => {
                       onSelect={selection.select}
                       onSelectNext={selection.selectNext}
                       onSelectPrevious={selection.selectPrevious}
+                      pausedMarker={settings.popupPausedMarker}
+                      progressFor={settings.popupProgress}
                       selectedId={selection.selected?.id}
                       videos={videos}
                     />

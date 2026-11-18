@@ -278,6 +278,15 @@ export class YouTubeHandler extends BaseSiteHandler {
       this.#clearSegments();
       this.segments = newSegments;
       this.#renderSegments();
+
+      if (this.video?.vsc) {
+        this.video.vsc.skipSegments = newSegments.map((s) => ({
+          color: s.color ?? null,
+          end: s.end,
+          full: s.actionType === 'full',
+          start: s.start,
+        }));
+      }
     };
 
     const startInterval = () => {

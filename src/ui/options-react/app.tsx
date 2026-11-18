@@ -2,8 +2,16 @@ import { useRef, useState } from 'react';
 
 import { Faq } from './components/faq';
 import { KeyBindings } from './components/key-bindings';
-import { OtherSettings } from './components/other-settings';
 import { Section } from './components/section';
+import {
+  AdvancedSettings,
+  BlockedSites,
+  ControllerSettings,
+  ExclusiveKeysSetting,
+  GeneralSettings,
+  PlaybackSettings,
+  PopupSettings,
+} from './components/settings-groups';
 import { SiteSettings } from './components/site-settings';
 import { SpeedsSection } from './components/speeds-section';
 import { exportSettings, importSettings } from './import-export';
@@ -103,17 +111,33 @@ export const App = () => {
       </div>
 
       <div className="flex w-full flex-col gap-3">
+        <Section title="General">
+          <GeneralSettings settings={draft} update={edit} />
+        </Section>
+        <Section title="Controller">
+          <ControllerSettings settings={draft} update={edit} />
+        </Section>
+        <Section title="Playback">
+          <PlaybackSettings settings={draft} update={edit} />
+        </Section>
         <Section title="Key Bindings">
+          <ExclusiveKeysSetting settings={draft} update={edit} />
           <KeyBindings settings={draft} update={edit} />
         </Section>
-        <Section title="Other Settings">
-          <OtherSettings settings={draft} update={edit} />
+        <Section title="Popup">
+          <PopupSettings settings={draft} update={edit} />
+        </Section>
+        <Section title="Speeds">
+          <SpeedsSection />
         </Section>
         <Section title="Site-specific Settings">
           <SiteSettings settings={draft} update={edit} />
         </Section>
-        <Section title="Speeds">
-          <SpeedsSection />
+        <Section title="Blocked Sites">
+          <BlockedSites settings={draft} update={edit} />
+        </Section>
+        <Section title="Advanced">
+          <AdvancedSettings settings={draft} update={edit} />
         </Section>
         <Section title="FAQ">
           <Faq />

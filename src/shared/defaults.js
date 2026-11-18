@@ -28,9 +28,17 @@ export const VSC_DEFAULTS = {
   defaultLogLevel: LOG_LEVELS.INFO,
   enabled: true,
   exclusiveKeys: true,
+  // Flash the videos a page keyboard shortcut changed
+  flashOnShortcut: true,
   // The ring that shows which video a popup action reached
   flashRing: { color: '#4ea1ff', failureColor: '#f59e0b', width: 5 },
   forceLastSavedSpeed: true,
+  // Amber glow on the pill of a paused video
+  pillPausedMarker: true,
+  // Pause icon and dashed outline on a paused video's popup row
+  popupPausedMarker: true,
+  // Which popup rows show playback progress: 'selected' or 'all'
+  popupProgress: 'selected',
   keyBindings: [
     { action: ACTIONS.display, code: 'KeyV', predefined: true, shift: true, ctrl: true },
     { action: ACTIONS.fast, code: 'KeyG', predefined: true },

@@ -3,14 +3,27 @@ import { INVENTORY_KIND, INVENTORY_PORT, MESSAGE_TYPES } from '@shared/constants
 export const openOptions = () => chrome.runtime.openOptionsPage();
 
 export type MediaEntry = {
+  /** seconds; where the buffered range around the playhead ends */
+  bufferedEnd: number;
+  /** seconds */
+  currentTime: number;
+  /** seconds; null for a live stream */
+  duration: number | null;
   id: string;
   inView: boolean;
   /** '' when the page provides none; the popup names it by position */
   label: string;
+  muted: boolean;
+  /** paused after it started, and not at its end */
+  paused: boolean;
   playing: boolean;
+  /** SponsorBlock-style marks on the timeline, in seconds; full covers the whole video */
+  segments: { color: string | null; end: number; full: boolean; start: number }[];
   speed: number;
   /** pixels visible in the top-level viewport */
   visibleArea: number;
+  /** 0 to 1 */
+  volume: number;
 };
 
 export type FrameSnapshot = {

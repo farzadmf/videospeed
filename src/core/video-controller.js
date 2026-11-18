@@ -43,6 +43,9 @@ export class VideoController {
     // Set by insertIntoDOM when the controller sits in the video's player box
     this.placement = null;
     this.pulseAnimation = null;
+    // Set by a site handler that marks segments on the progress line (SponsorBlock), so
+    // the popup can draw them too: [{color, end, full, start}], in seconds.
+    this.skipSegments = [];
 
     this.scrollListener = null;
     this.resizeListener = null;
@@ -464,6 +467,11 @@ export class VideoController {
       this.video.addEventListener(type, () => this.restorePlacement(), { signal: this.signal });
     }
 
+    for (const type of ['emptied', 'ended', 'pause', 'play']) {
+      this.video.addEventListener(type, () => this.updatePausedMarker(), { signal: this.signal });
+    }
+    this.updatePausedMarker();
+
     // The title shows the video that played last; one already playing at attach counts.
     this.video.addEventListener('play', () => claimTitle(this), { signal: this.signal });
     if (!this.video.paused) {
@@ -663,6 +671,13 @@ export class VideoController {
     this.targetObserver = null;
     this.intersectionObserver = null;
     this.videoResizeObserver = null;
+  }
+
+  /** Mark the pill of a video the user paused, not one that never started or ended. */
+  updatePausedMarker() {
+    const started = this.video.currentTime > 0 || this.video.played.length > 0;
+    const paused = this.video.paused && started && !this.video.ended;
+    this.wrapperDiv?.classList.toggle('vsc-paused', Boolean(this.config.settings.pillPausedMarker && paused));
   }
 
   /** Show which video an action reached. */

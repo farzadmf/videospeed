@@ -79,6 +79,8 @@ export class VideoSpeedConfig {
       this.settings.controllerInPlayer = Boolean(storage.controllerInPlayer);
       this.settings.controllerOpacity = Number(storage.controllerOpacity);
       this.settings.exclusiveKeys = Boolean(storage.exclusiveKeys);
+      this.settings.flashOnShortcut = Boolean(storage.flashOnShortcut);
+      this.settings.pillPausedMarker = Boolean(storage.pillPausedMarker);
       this.settings.flashRing = {
         color: storage.flashRing?.color || VSC_DEFAULTS.flashRing.color,
         failureColor: storage.flashRing?.failureColor || VSC_DEFAULTS.flashRing.failureColor,

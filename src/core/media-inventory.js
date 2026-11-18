@@ -25,7 +25,21 @@ const FRAME_TOKEN = Math.random().toString(36).slice(2, 10);
 
 // Playback changes the popup shows. Media events do not cross a shadow boundary, so
 // these are bound per video rather than once on the document.
-const VIDEO_EVENTS = ['play', 'pause', 'ratechange'];
+const VIDEO_EVENTS = ['durationchange', 'ended', 'pause', 'play', 'ratechange', 'seeked', 'volumechange'];
+
+/**
+ * @param {HTMLMediaElement} video
+ * @returns {number} where the buffered range around the playhead ends, in seconds
+ */
+function bufferedEnd(video) {
+  const { buffered, currentTime } = video;
+  for (let i = 0; i < buffered.length; i += 1) {
+    if (buffered.start(i) <= currentTime && currentTime <= buffered.end(i)) {
+      return buffered.end(i);
+    }
+  }
+  return currentTime;
+}
 
 /**
  * A label the page provides, or '' so the popup can fall back to a position.
@@ -230,13 +244,23 @@ export class MediaInventory {
       // Not yet measured counts as out of view, which the first callback corrects.
       const { area, ratio } = this.visibility.get(video) ?? { area: 0, ratio: 0 };
 
+      const started = video.currentTime > 0 || video.played.length > 0;
+
       return {
+        bufferedEnd: bufferedEnd(video),
+        currentTime: video.currentTime,
+        // null for a live stream: Infinity does not survive the port's JSON.
+        duration: Number.isFinite(video.duration) ? video.duration : null,
         id: `${FRAME_TOKEN}:${controllerId}`,
         inView: ratio >= IN_VIEW_RATIO,
         label: labelFor(video, onlyVideoInFrame),
+        muted: video.muted,
+        paused: video.paused && started && !video.ended,
         playing: !video.paused,
+        segments: video.vsc?.skipSegments ?? [],
         speed: video.playbackRate,
         visibleArea: area,
+        volume: video.volume,
       };
     });
 

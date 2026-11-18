@@ -94,7 +94,15 @@ export class ActionHandler {
       if (!video.classList.contains('vsc-cancelled')) {
         // MyNote: for keyup events, I assume that if we reach here, it means that we had an action
         //         that was handled by keydown, so returning true to indicate that it's a "VSC key".
-        return isKeyUp ? true : this.executeAction({ actionName, value, value2, video, event });
+        if (isKeyUp) {
+          return true;
+        }
+
+        const handled = this.executeAction({ actionName, value, value2, video, event });
+        if (handled && event instanceof KeyboardEvent && this.config.settings.flashOnShortcut) {
+          video.vsc.flash();
+        }
+        return handled;
       }
     });
 

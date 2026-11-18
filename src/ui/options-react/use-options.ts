@@ -21,8 +21,9 @@ export type SpbCategory = { name: string; color: string; should_skip: boolean };
 // VSC_DEFAULTS literal infers types too narrowly (missing optional modifiers,
 // widened enums). Declare the real stored shape explicitly; the defaults still
 // supply the values, so the two stay aligned at the one call site that reads them.
-export type Settings = Omit<typeof VSC_DEFAULTS, 'keyBindings' | 'sites' | 'theme'> & {
+export type Settings = Omit<typeof VSC_DEFAULTS, 'keyBindings' | 'popupProgress' | 'sites' | 'theme'> & {
   keyBindings: KeyBinding[];
+  popupProgress: 'all' | 'selected';
   theme: Theme;
   sites: {
     youtube: {
