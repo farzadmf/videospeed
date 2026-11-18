@@ -72,13 +72,15 @@ export const SiteSettings = ({ settings, update }: Props) => {
         onChange={(v) => patchYt({ spb_sound_enabled: v })}
       />
 
-      <div className="flex items-end gap-2">
-        <SelectField
-          label="Skip sound"
-          value={yt.spb_skip_sound}
-          options={SOUND_OPTIONS}
-          onChange={(v) => patchYt({ spb_skip_sound: v })}
-        />
+      <div className="flex items-center gap-2">
+        <div className="flex-1">
+          <SelectField
+            label="Skip sound"
+            value={yt.spb_skip_sound}
+            options={SOUND_OPTIONS}
+            onChange={(v) => patchYt({ spb_skip_sound: v })}
+          />
+        </div>
         <button
           className="btn btn-square btn-soft btn-primary"
           title="Preview"
@@ -87,13 +89,15 @@ export const SiteSettings = ({ settings, update }: Props) => {
           <LuPlay />
         </button>
       </div>
-      <div className="flex items-end gap-2">
-        <SelectField
-          label="Unskip sound"
-          value={yt.spb_unskip_sound}
-          options={SOUND_OPTIONS}
-          onChange={(v) => patchYt({ spb_unskip_sound: v })}
-        />
+      <div className="flex items-center gap-2">
+        <div className="flex-1">
+          <SelectField
+            label="Unskip sound"
+            value={yt.spb_unskip_sound}
+            options={SOUND_OPTIONS}
+            onChange={(v) => patchYt({ spb_unskip_sound: v })}
+          />
+        </div>
         <button
           className="btn btn-square btn-soft btn-primary"
           title="Preview"

@@ -76,42 +76,45 @@ export const SpeedsSection = () => {
         onChange={(e) => setFilter(e.target.value)}
       />
 
-      <table className="table-zebra table text-base">
-        <thead>
-          <tr className="text-base">
-            <th>#</th>
-            <th>URL</th>
-            <th>Speed</th>
-            <th>Last updated</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([url, entry], idx) => (
-            <tr key={url}>
-              <td>{idx + 1}</td>
-              <td className="break-all">{url}</td>
-              <td>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.1"
-                  max="16"
-                  className="input input-bordered w-24"
-                  value={entry.speed}
-                  onChange={(e) => setSpeed(url, parseFloat(e.target.value))}
-                />
-              </td>
-              <td>{DateTime.fromMillis(entry.updated).toFormat('yyyy-MM-dd HH:mm:ss')}</td>
-              <td>
-                <button className="btn btn-error" onClick={() => forget(url)}>
-                  Forget
-                </button>
-              </td>
+      {/* Capped, with a pinned header, so a long list of sites scrolls instead of stretching the page. */}
+      <div className="rounded-box border-base-300 max-h-96 overflow-y-auto border">
+        <table className="table-zebra table-pin-rows table text-base">
+          <thead>
+            <tr className="text-base">
+              <th>#</th>
+              <th>URL</th>
+              <th>Speed</th>
+              <th>Last updated</th>
+              <th></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(([url, entry], idx) => (
+              <tr key={url}>
+                <td>{idx + 1}</td>
+                <td className="break-all">{url}</td>
+                <td>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    max="16"
+                    className="input input-bordered w-24"
+                    value={entry.speed}
+                    onChange={(e) => setSpeed(url, parseFloat(e.target.value))}
+                  />
+                </td>
+                <td>{DateTime.fromMillis(entry.updated).toFormat('yyyy-MM-dd HH:mm:ss')}</td>
+                <td>
+                  <button className="btn btn-error" onClick={() => forget(url)}>
+                    Forget
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };
