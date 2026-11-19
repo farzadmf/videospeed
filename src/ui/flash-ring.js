@@ -49,7 +49,7 @@ export class FlashRing {
       'pointer-events': 'none',
       position: placement ? 'absolute' : 'fixed',
       'position-anchor': anchorName,
-      'position-visibility': 'anchors-visible',
+      'position-visibility': 'anchor-visible',
       right: 'anchor(right)',
       top: 'anchor(top)',
       'z-index': placement ? String(placement.zIndex) : '2147483646',

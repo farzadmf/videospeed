@@ -331,7 +331,7 @@ export class ShadowDOMManager {
     host.style.setProperty('top', 'anchor(top)');
     host.style.setProperty('left', 'anchor(left)');
     // Hide when the video scrolls out of view
-    host.style.setProperty('position-visibility', 'anchors-visible');
+    host.style.setProperty('position-visibility', 'anchor-visible');
 
     this.createBeacon(id, host);
 
