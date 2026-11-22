@@ -5,6 +5,7 @@ import { openOptions } from '../chrome-api';
 import { Notice } from '../notice';
 
 type Props = {
+  compact: boolean;
   enabled: boolean;
   notice: Notice | undefined;
   onCycleTheme: () => void;
@@ -18,8 +19,13 @@ const TONE_CLASS = { info: 'text-base-content', warning: 'text-warning' };
 const THEME_ICON = { dark: LuMoon, light: LuSun, system: LuMonitor };
 const THEME_LABEL = { dark: 'Dark', light: 'Light', system: 'System' };
 
-export const Footer = ({ enabled, notice, onCycleTheme, onToggleEnabled, showEnable, theme }: Props) => {
+export const Footer = ({ compact, enabled, notice, onCycleTheme, onToggleEnabled, showEnable, theme }: Props) => {
   const ThemeIcon = THEME_ICON[theme];
+
+  // Compact keeps only a notice: a gone video has no flash on the page to report it.
+  if (compact && !notice) {
+    return null;
+  }
 
   return (
     <div className="border-base-300 bg-base-200 flex items-center gap-2 border-t px-5 py-2">
@@ -34,7 +40,7 @@ export const Footer = ({ enabled, notice, onCycleTheme, onToggleEnabled, showEna
           </>
         )}
       </div>
-      <div className="flex shrink-0 gap-1">
+      <div className={`flex shrink-0 gap-1 ${compact ? 'hidden' : ''}`}>
         <button
           className="btn btn-circle btn-soft btn-primary"
           title={`Theme: ${THEME_LABEL[theme]} (click to change)`}

@@ -18,6 +18,7 @@ export const SPEED_SHORTCUTS: SpeedShortcut[] = Array.from({ length: 9 }, (_, i)
 
 export const ADVANCE_ARROW = 'ArrowRight';
 export const ADVANCE_KEY = 'L';
+export const COMPACT_KEY = 'C';
 export const FASTER_KEY = '=';
 export const HELP_KEY = '/';
 export const OPTIONS_KEY = 'O';
@@ -46,6 +47,7 @@ export const HELP_ROWS = [
   { desc: 'Select previous video', keys: `${label(SELECT_PREVIOUS_KEY)} / ${label(SELECT_PREVIOUS_ARROW)}` },
   { desc: 'Scroll the video into view', keys: label(REVEAL_KEY) },
   { desc: 'Show / hide its controller', keys: label(TOGGLE_CONTROLLER_KEY) },
+  { desc: 'Compact view', keys: label(COMPACT_KEY) },
   { desc: 'Open settings', keys: label(OPTIONS_KEY) },
   { desc: 'Toggle this help', keys: label(`Shift+${HELP_KEY}`) },
 ];

@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import { nextTheme } from '../theme';
 import { VideoAction, VscStatus, getStatus, openOptions } from './chrome-api';
 import { Footer } from './components/footer';
+import { ListHeader } from './components/list-header';
 import { Section } from './components/section';
 import { ShortcutsView } from './components/shortcuts-view';
 import { SpeedControls } from './components/speed-controls';
 import { VideoList } from './components/video-list';
 import { noticeForOutcome, useNotice } from './notice';
-import { HELP_KEY, OPTIONS_KEY, REVEAL_KEY, TOGGLE_CONTROLLER_KEY } from './shortcuts';
+import { COMPACT_KEY, HELP_KEY, OPTIONS_KEY, REVEAL_KEY, TOGGLE_CONTROLLER_KEY } from './shortcuts';
 import { formatBinding, useBindingKey } from './use-binding-key';
 import { useInventory } from './use-inventory';
 import { useKeyboardFocusOnControl } from './use-keyboard-focus';
@@ -35,7 +36,7 @@ function availabilityOf(status: VscStatus | null): Availability {
 }
 
 export const App = () => {
-  const { settings, setEnabled, setTheme } = useSettings();
+  const { settings, setCompact, setEnabled, setTheme } = useSettings();
   const [probe, setProbe] = useState<VscStatus | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const { notice, show: showNotice } = useNotice();
@@ -59,6 +60,7 @@ export const App = () => {
   const focusOnControl = useKeyboardFocusOnControl();
   useHotkey({ key: REVEAL_KEY }, () => actOnSelected({ name: 'reveal' }), { enabled: !focusOnControl });
   useHotkey({ key: OPTIONS_KEY }, openOptions);
+  useHotkey({ key: COMPACT_KEY }, () => setCompact(!settings.compact));
   useBindingKey(settings.pipBinding, () => actOnSelected({ name: 'pip_toggle' }));
 
   const pipRow = settings.pipBinding && { desc: 'Picture-in-picture', keys: formatBinding(settings.pipBinding) };
@@ -93,6 +95,7 @@ export const App = () => {
   }, []);
 
   const availability = availabilityOf(probe);
+  const { compact } = settings;
 
   const toggleEnabled = () => {
     const next = !settings.enabled;
@@ -112,11 +115,13 @@ export const App = () => {
 
         {!showHelp && (
           <div className="col-start-1 row-start-1">
+            {availability === 'active' && videos.length > 0 && <ListHeader compact={compact} count={videos.length} />}
             {availability === 'active' && (
-              <div className="flex flex-col gap-3 p-4">
+              <div className="flex flex-col gap-3 px-4 pt-2 pb-4">
                 {videos.length > 0 && (
-                  <Section title={`Videos (${videos.length})`}>
+                  <Section>
                     <VideoList
+                      compact={compact}
                       onSelect={selection.select}
                       onSelectNext={selection.selectNext}
                       onSelectPrevious={selection.selectPrevious}
@@ -128,7 +133,8 @@ export const App = () => {
                   </Section>
                 )}
 
-                <Section title="Controls">
+                {/* Hidden, not removed: its buttons own the speed and playback hotkeys. */}
+                <Section className={compact ? 'hidden' : ''} title="Controls">
                   <SpeedControls
                     fasterStep={settings.fasterStep}
                     onAction={actOnSelected}
@@ -156,6 +162,7 @@ export const App = () => {
       </div>
 
       <Footer
+        compact={compact}
         enabled={settings.enabled}
         notice={notice}
         onCycleTheme={() => setTheme(nextTheme(settings.theme))}

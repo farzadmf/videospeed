@@ -6,6 +6,8 @@ import { KeyBinding } from './use-binding-key';
 export type PopupProgress = 'all' | 'selected';
 
 type Settings = {
+  /** Only the video list, three rows tall */
+  compact: boolean;
   enabled: boolean;
   fasterStep: number;
   pipBinding: KeyBinding | null;
@@ -15,7 +17,12 @@ type Settings = {
   theme: Theme;
 };
 
+// localStorage, not chrome.storage: it reads synchronously, so the first render already
+// has the right size instead of flashing the full popup.
+const COMPACT_STORAGE_KEY = 'vsc-popup-compact';
+
 const DEFAULTS: Settings = {
+  compact: localStorage.getItem(COMPACT_STORAGE_KEY) === '1',
   enabled: true,
   fasterStep: 0.1,
   pipBinding: null,
@@ -40,7 +47,8 @@ export function useSettings() {
       const theme: Theme = (storage.theme as Theme) ?? DEFAULTS.theme;
 
       applyTheme(theme);
-      setSettings({
+      setSettings((s) => ({
+        ...s,
         enabled: storage.enabled !== false,
         fasterStep: stepValue(bindings, 'faster', DEFAULTS.fasterStep),
         pipBinding: bindings.find((kb: { action?: { name?: string } }) => kb.action?.name === 'pip_toggle') ?? null,
@@ -48,7 +56,7 @@ export function useSettings() {
         popupProgress: storage.popupProgress === 'all' ? 'all' : 'selected',
         slowerStep: stepValue(bindings, 'slower', DEFAULTS.slowerStep),
         theme,
-      });
+      }));
     });
   }, []);
 
@@ -61,5 +69,10 @@ export function useSettings() {
       setSettings((s) => ({ ...s, theme }));
     });
 
-  return { settings, setEnabled, setTheme };
+  const setCompact = (compact: boolean) => {
+    localStorage.setItem(COMPACT_STORAGE_KEY, compact ? '1' : '0');
+    setSettings((s) => ({ ...s, compact }));
+  };
+
+  return { settings, setCompact, setEnabled, setTheme };
 }
