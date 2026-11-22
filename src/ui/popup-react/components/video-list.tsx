@@ -1,4 +1,5 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
+import { useEffect, useRef } from 'react';
 import { LuPause, LuPlay } from 'react-icons/lu';
 
 import { SELECT_NEXT_ARROW, SELECT_NEXT_KEY, SELECT_PREVIOUS_ARROW, SELECT_PREVIOUS_KEY } from '../shortcuts';
@@ -34,8 +35,15 @@ export const VideoList = ({
   useHotkey({ key: SELECT_PREVIOUS_KEY }, onSelectPrevious);
   useHotkey({ key: SELECT_PREVIOUS_ARROW }, onSelectPrevious);
 
+  // The list scrolls on a page with many videos; keep the selected row in sight, with
+  // scroll-padding leaving a margin so it never sits on the edge.
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector('[data-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [selectedId]);
+
   return (
-    <ul className="flex flex-col gap-0.5">
+    <ul className="flex max-h-72 scroll-py-12 flex-col gap-0.5 overflow-y-auto p-0.5" ref={listRef}>
       {videos.map((video) => {
         const selected = video.id === selectedId;
         const markPaused = pausedMarker && video.paused;
@@ -44,7 +52,7 @@ export const VideoList = ({
         const outline = markPaused ? 'outline-2 outline-warning' : selected ? 'outline-1 outline-primary' : '';
 
         return (
-          <li key={video.id}>
+          <li data-selected={selected} key={video.id}>
             <button
               className={`${ROW_COLUMNS} w-full items-center gap-2 rounded px-2 py-1 text-left text-sm ${
                 selected ? 'bg-primary/20' : 'hover:bg-base-content/10'

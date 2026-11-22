@@ -68,13 +68,13 @@ While the popup is open, the selection SHALL change only by user action. Scrolli
 
 ### Requirement: Move the selection
 
-The user SHALL be able to move the selection to the next video with `j` or `Down` and to the previous video with `k` or `Up`, wrapping at both ends, and to any video by clicking its row. Off-screen videos SHALL be selectable.
+The user SHALL be able to move the selection to the next video with `j` or `Down` and to the previous video with `k` or `Up`, stopping at both ends, and to any video by clicking its row. The selected row SHALL stay in view, away from the list's edges. Off-screen videos SHALL be selectable.
 
-#### Scenario: Next wraps
+#### Scenario: Next stops at the end
 
 - **GIVEN** three videos and the last one selected
 - **WHEN** the user presses `j`
-- **THEN** the first video is selected
+- **THEN** the last video stays selected
 
 #### Scenario: Select an off-screen video
 

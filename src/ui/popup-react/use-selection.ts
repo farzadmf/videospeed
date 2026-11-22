@@ -42,7 +42,7 @@ export function useSelection(videos: VideoItem[], settled: boolean) {
     }
 
     const current = videos.findIndex((v) => v.id === selectedId);
-    const next = (current + step + videos.length) % videos.length;
+    const next = Math.min(Math.max(current + step, 0), videos.length - 1);
     setSelectedId(videos[next].id);
   };
 
