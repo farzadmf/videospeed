@@ -20,6 +20,11 @@ export class VideoMutationObserver {
     this.observer = null;
     this.shadowObservers = new Map();
 
+    // Set by stop(). Disconnecting does not recall a batch already queued in an idle
+    // callback; without this, that batch would start watching again. An instance is
+    // never restarted: re-enabling takes effect on reload.
+    this.stopped = false;
+
     // Names, not elements: most hyphenated tags on framework pages are never defined,
     // and holding the elements would keep detached DOM alive.
     this.awaitedDefinitions = new Set();
@@ -55,6 +60,10 @@ export class VideoMutationObserver {
    * @private
    */
   processMutations(mutations) {
+    if (this.stopped) {
+      return;
+    }
+
     mutations.forEach((mutation) => {
       switch (mutation.type) {
         case 'childList':
@@ -249,7 +258,7 @@ export class VideoMutationObserver {
    * @param {ShadowRoot} shadowRoot - Shadow root to observe
    */
   observeShadowRoot(shadowRoot) {
-    if (this.shadowObservers.has(shadowRoot)) {
+    if (this.stopped || this.shadowObservers.has(shadowRoot)) {
       return; // Already observing
     }
 
@@ -279,7 +288,7 @@ export class VideoMutationObserver {
    */
   awaitDefinition(element) {
     const name = element.localName;
-    if (!name?.includes('-') || this.awaitedDefinitions.has(name)) {
+    if (this.stopped || !name?.includes('-') || this.awaitedDefinitions.has(name)) {
       return;
     }
 
@@ -308,9 +317,12 @@ export class VideoMutationObserver {
   }
 
   /**
-   * Stop observing and clean up
+   * Stop observing and clean up. Final: nothing is watched or processed afterwards,
+   * including batches delivered before this call.
    */
   stop() {
+    this.stopped = true;
+
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;
