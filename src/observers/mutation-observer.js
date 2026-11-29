@@ -14,7 +14,7 @@ export class VideoMutationObserver {
     this.onVideoFound = onVideoFound;
     this.onVideoRemoved = onVideoRemoved;
     // Asks the owner for a deep scan when media may have appeared without a mutation
-    // to walk.
+    // to walk: a late custom element definition, a replaced <html>.
     this.onRescanNeeded = onRescanNeeded;
 
     this.observer = null;
@@ -80,10 +80,13 @@ export class VideoMutationObserver {
         return;
       }
 
+      // A new <html> arrives fully built in this one record (React 18 does this when
+      // hydrating a whole document fails), so no later mutation reports what is in it.
+      // It is the whole page, which is the deep scan's job. Controllers on the old tree
+      // go with removedNodes.
       if (node === document.documentElement) {
-        // Document was replaced (e.g., watch.sling.com uses document.write)
-        logger.debug('Document was replaced, reinitializing');
-        this.onDocumentReplaced();
+        logger.debug('Document element replaced, rescanning');
+        this.onRescanNeeded();
         return;
       }
 
@@ -302,15 +305,6 @@ export class VideoMutationObserver {
       // Names that can never be custom elements (font-face, annotation-xml) reject.
       () => {}
     );
-  }
-
-  /**
-   * Handle document replacement
-   * @private
-   */
-  onDocumentReplaced() {
-    // This callback should trigger reinitialization
-    logger.warn('Document replacement detected - full reinitialization needed');
   }
 
   /**
