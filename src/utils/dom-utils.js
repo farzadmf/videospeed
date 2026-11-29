@@ -127,6 +127,47 @@ export function initializeWhenReady(document, callback) {
 window.VSC.DomUtils.initializeWhenReady = initializeWhenReady;
 
 /**
+ * Run read-only work below the page's own tasks. A background-priority task runs only
+ * when the page has no user-visible work queued, and a scheduler.yield() inside it
+ * keeps that priority; a plain scheduler.yield() resumes ahead of the page's tasks.
+ * @param {Function} task - Sync or async work
+ * @returns {Promise} Settles with the task
+ */
+export function runInBackground(task) {
+  const scheduler = globalThis.scheduler;
+  if (typeof scheduler?.postTask === 'function') {
+    return scheduler.postTask(task, { priority: 'background' });
+  }
+
+  return new Promise((resolve, reject) => {
+    const run = () => Promise.resolve().then(task).then(resolve, reject);
+    if (window.requestIdleCallback) {
+      requestIdleCallback(run);
+    } else {
+      setTimeout(run, 0);
+    }
+  });
+}
+
+/**
+ * Give the page a turn from inside runInBackground() work. Chrome 111 to 128 have
+ * scheduler.postTask but not scheduler.yield; an empty background task has the same
+ * effect there.
+ * @returns {Promise<void>}
+ */
+export function yieldToPage() {
+  const scheduler = globalThis.scheduler;
+  if (typeof scheduler?.yield === 'function') {
+    return scheduler.yield();
+  }
+  if (typeof scheduler?.postTask === 'function') {
+    return scheduler.postTask(() => {}, { priority: 'background' });
+  }
+
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
  * Check if element or its children are video/audio elements
  * Recursively searches through nested shadow DOM structures
  * @param {Element} node - Node to check

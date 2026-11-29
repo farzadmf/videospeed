@@ -8,14 +8,21 @@ import { logger } from '../utils/logger.js';
 window.VSC = window.VSC || {};
 
 export class VideoMutationObserver {
-  constructor(config, onVideoFound, onVideoRemoved, mediaObserver) {
+  constructor(config, onVideoFound, onVideoRemoved, mediaObserver, onRescanNeeded = () => {}) {
     this.config = config;
     this.mediaObserver = mediaObserver;
     this.onVideoFound = onVideoFound;
     this.onVideoRemoved = onVideoRemoved;
+    // Asks the owner for a deep scan when media may have appeared without a mutation
+    // to walk.
+    this.onRescanNeeded = onRescanNeeded;
 
     this.observer = null;
     this.shadowObservers = new Map();
+
+    // Names, not elements: most hyphenated tags on framework pages are never defined,
+    // and holding the elements would keep detached DOM alive.
+    this.awaitedDefinitions = new Set();
   }
 
   /**
@@ -200,6 +207,9 @@ export class VideoMutationObserver {
         }
       }
     } else {
+      if (added) {
+        this.awaitDefinition(node);
+      }
       this.processNodeChildren(node, parent, added);
     }
   }
@@ -234,7 +244,6 @@ export class VideoMutationObserver {
   /**
    * Set up observer for shadow root
    * @param {ShadowRoot} shadowRoot - Shadow root to observe
-   * @private
    */
   observeShadowRoot(shadowRoot) {
     if (this.shadowObservers.has(shadowRoot)) {
@@ -260,17 +269,39 @@ export class VideoMutationObserver {
   }
 
   /**
-   * Observe every open shadow root under root. A root attached before this observer
-   * started produced no mutation, so a video added inside it later goes unseen.
-   * @param {Document|ShadowRoot} root
+   * An undefined custom element has no shadow root yet, and the upgrade that adds one
+   * is not a DOM mutation. Rescan once its name is defined: define() upgrades
+   * synchronously, so the roots exist by then.
+   * @param {Element} element - Element met by a scan or a mutation walk
    */
-  observeExistingShadowRoots(root) {
-    for (const element of root.querySelectorAll('*')) {
-      if (element.shadowRoot) {
-        this.observeShadowRoot(element.shadowRoot);
-        this.observeExistingShadowRoots(element.shadowRoot);
-      }
+  awaitDefinition(element) {
+    const name = element.localName;
+    if (!name?.includes('-') || this.awaitedDefinitions.has(name)) {
+      return;
     }
+
+    // Our own hosts are hyphenated but never defined.
+    if (name.startsWith('vsc-')) {
+      return;
+    }
+
+    const registry = element.ownerDocument?.defaultView?.customElements;
+    if (!registry || registry.get(name)) {
+      return;
+    }
+
+    this.awaitedDefinitions.add(name);
+    registry.whenDefined(name).then(
+      () => {
+        // stop() may have run while the definition was pending.
+        if (this.awaitedDefinitions.delete(name)) {
+          logger.debug(`Custom element <${name}> defined, rescanning`);
+          this.onRescanNeeded();
+        }
+      },
+      // Names that can never be custom elements (font-face, annotation-xml) reject.
+      () => {}
+    );
   }
 
   /**
@@ -296,6 +327,7 @@ export class VideoMutationObserver {
       shadowObserver.disconnect();
     }
     this.shadowObservers.clear();
+    this.awaitedDefinitions.clear();
 
     logger.debug('Video mutation observer stopped');
   }

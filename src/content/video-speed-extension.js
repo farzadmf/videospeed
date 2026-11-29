@@ -75,6 +75,13 @@ export class VideoSpeedExtension {
     // Cleared by teardown(); queued idle/timeout/loadeddata callbacks check it
     // so a disable that lands mid-startup can't be undone by them.
     this.acceptingMedia = false;
+    // One deep scan at a time; a request during a walk folds into one follow-up walk.
+    this.deepScanRequested = false;
+    this.deepScanRunning = false;
+    // Media the deep scan found, waiting for an idle period to be attached.
+    this.discoveredMedia = [];
+    // Media waiting for loadeddata, so a rescan does not add a second wait.
+    this.awaitingData = new WeakSet();
     this.config = config;
   }
 
@@ -323,7 +330,8 @@ export class VideoSpeedExtension {
 
         logger.info(`Attached controllers to ${lightMedia.length} media elements (light scan)`);
 
-        this.scheduleComprehensiveScan(document);
+        // What the light scan found says nothing about media in shadow roots.
+        this.requestDeepScan(document);
       } catch (error) {
         logger.error(`Failed to scan media elements: ${error.message}`);
       }
@@ -337,36 +345,82 @@ export class VideoSpeedExtension {
   }
 
   /**
-   * Watch existing shadow roots and scan for media the light scan cannot reach.
-   *
-   * Runs regardless of what the light scan found: that scan only queries the document,
-   * so a page with both a plain video and one in a shadow root would never scan the second.
-   * Observing a shadow root reports its later mutations, not the videos already in it.
-   * @param {Document} document - Document to scan comprehensively
+   * Walk the document, its open shadow roots, and same-origin frames: attach to media
+   * there, watch every root, and wait for undefined custom elements. Runs after the
+   * light scan, and again when the mutation observer asks.
+   * @param {Document} document
    */
-  scheduleComprehensiveScan(document) {
-    setTimeout(() => {
-      try {
-        if (!this.acceptingMedia) {
+  requestDeepScan(document) {
+    if (!this.acceptingMedia) {
+      return;
+    }
+
+    this.deepScanRequested = true;
+    if (this.deepScanRunning) {
+      return;
+    }
+    this.deepScanRunning = true;
+
+    const isActive = () => this.acceptingMedia;
+    const walk = async () => {
+      while (this.deepScanRequested && isActive()) {
+        this.deepScanRequested = false;
+
+        const { mediaObserver, mutationObserver } = this;
+        if (!mediaObserver || !mutationObserver) {
           return;
         }
 
-        this.mutationObserver?.observeExistingShadowRoots(document);
-
-        const comprehensiveMedia = this.mediaObserver.scanAll(document);
-
-        comprehensiveMedia.forEach((media) => {
-          // Skip if already has controller
-          if (!media.vsc) {
-            this.onVideoFound(media, media.parentElement || media.parentNode);
-          }
-        });
-
-        logger.info(`Comprehensive scan found ${comprehensiveMedia.length} media elements`);
-      } catch (error) {
-        logger.error(`Failed comprehensive media scan: ${error.message}`);
+        await mediaObserver.scanDeep(
+          document,
+          {
+            onCustomElement: (element) => mutationObserver.awaitDefinition(element),
+            onMedia: (media) => this.attachWhenIdle(media),
+            onShadowRoot: (shadowRoot) => mutationObserver.observeShadowRoot(shadowRoot),
+          },
+          isActive
+        );
       }
-    }, 300); // Wait 300ms before comprehensive scan
+    };
+
+    dom
+      .runInBackground(walk)
+      .catch((error) => logger.error(`Deep media scan failed: ${error.message}`))
+      .finally(() => {
+        this.deepScanRunning = false;
+      });
+  }
+
+  /**
+   * The deep scan runs whenever the page has no work queued, but inserting a
+   * controller is a DOM mutation. Like every other attachment path, it waits for an
+   * idle period, out of the page framework's post-load work.
+   * @param {HTMLMediaElement} media
+   * @private
+   */
+  attachWhenIdle(media) {
+    if (media.vsc) {
+      return;
+    }
+
+    this.discoveredMedia.push(media);
+    if (this.discoveredMedia.length > 1) {
+      return;
+    }
+
+    const attach = () => {
+      const batch = this.discoveredMedia;
+      this.discoveredMedia = [];
+      for (const found of batch) {
+        this.onVideoFound(found, found.parentElement || found.parentNode);
+      }
+    };
+
+    if (window.requestIdleCallback) {
+      requestIdleCallback(attach);
+    } else {
+      setTimeout(attach, 0);
+    }
   }
 
   /**
@@ -409,7 +463,8 @@ export class VideoSpeedExtension {
       this.config,
       (video, parent) => this.onVideoFound(video, parent),
       (video) => this.onVideoRemoved(video),
-      this.mediaObserver
+      this.mediaObserver,
+      () => this.requestDeepScan(document)
     );
 
     // MyNote: comment out Gemini's shadow observers
@@ -432,6 +487,8 @@ export class VideoSpeedExtension {
     // Before the initialized check: startup may still be queued with nothing
     // to clean up yet.
     this.acceptingMedia = false;
+    this.deepScanRequested = false;
+    this.discoveredMedia = [];
 
     if (!this.initialized) {
       return;
@@ -507,10 +564,20 @@ export class VideoSpeedExtension {
       // create empty <video> before assigning src; injecting into that uninitialized
       // DOM triggers Polymer's wipe-and-reload recovery.
       if (video.readyState < 2) {
+        if (this.awaitingData.has(video)) {
+          return;
+        }
+
         logger.debug('[onVideoFound] Deferring controller until loadeddata (readyState=%d)', video.readyState);
-        video.addEventListener('loadeddata', () => this.onVideoFound(video, parent), {
-          once: true,
-        });
+        this.awaitingData.add(video);
+        video.addEventListener(
+          'loadeddata',
+          () => {
+            this.awaitingData.delete(video);
+            this.onVideoFound(video, parent);
+          },
+          { once: true }
+        );
         return;
       }
 

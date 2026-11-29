@@ -7,56 +7,15 @@ import { logger } from '../utils/logger.js';
 
 window.VSC = window.VSC || {};
 
+// Bounds the length of our own task, well inside one 16 ms frame. It is not a guess
+// about when the page is ready.
+const DEEP_SCAN_SLICE_MS = 4;
+const DEEP_SCAN_CLOCK_INTERVAL = 64;
+
 export class MediaElementObserver {
   constructor(config, siteHandler) {
     this.config = config;
     this.siteHandler = siteHandler;
-  }
-
-  /**
-   * Scan document for existing media elements
-   * @param {Document} document - Document to scan
-   * @returns {Array<HTMLMediaElement>} Found media elements
-   */
-  scanForMedia(document) {
-    const mediaElements = [];
-    const audioEnabled = this.config.settings.audioBoolean;
-    const mediaTagSelector = audioEnabled ? 'video,audio' : 'video';
-
-    // Find regular media elements
-    const regularMedia = Array.from(document.querySelectorAll(mediaTagSelector));
-    mediaElements.push(...regularMedia);
-
-    // Find media elements in shadow DOMs recursively
-    function findShadowMedia(root, selector) {
-      const results = [];
-      // Add any matching elements in current shadow root
-      results.push(...root.querySelectorAll(selector));
-      // Recursively check all elements with shadow roots
-      root.querySelectorAll('*').forEach((element) => {
-        if (element.shadowRoot) {
-          results.push(...findShadowMedia(element.shadowRoot, selector));
-        }
-      });
-      return results;
-    }
-
-    const shadowMedia = findShadowMedia(document, mediaTagSelector);
-    mediaElements.push(...shadowMedia);
-
-    // Find site-specific media elements
-    const siteSpecificMedia = this.siteHandler.detectSpecialVideos(document);
-    mediaElements.push(...siteSpecificMedia);
-
-    // Filter out ignored videos
-    const filteredMedia = mediaElements.filter((media) => {
-      return !this.siteHandler.shouldIgnoreVideo(media);
-    });
-
-    logger.info(
-      `Found ${filteredMedia.length} media elements (${mediaElements.length} total, ${mediaElements.length - filteredMedia.length} filtered out)`
-    );
-    return filteredMedia;
   }
 
   /**
@@ -96,81 +55,78 @@ export class MediaElementObserver {
   }
 
   /**
-   * Scan iframes for media elements
-   * @param {Document} document - Document to scan
-   * @returns {Array<HTMLMediaElement>} Found media elements in iframes
+   * Walk a document and every open shadow root and same-origin frame below it.
+   * Read-only, so media is reported, not attached. Run it inside
+   * dom.runInBackground(): it gives the page a turn after each slice, so a large
+   * document makes no long task. A NodeIterator tolerates DOM changes between
+   * slices, and the mutation observer reports what is added meanwhile.
+   * @param {Document} document
+   * @param {Object} report
+   * @param {Function} report.onCustomElement - Each hyphenated element with no shadow root
+   * @param {Function} report.onMedia - Each video, and each audio when audio is on
+   * @param {Function} report.onShadowRoot - Each open shadow root
+   * @param {Function} [isActive] - Checked after each pause; false abandons the walk
+   * @returns {Promise<boolean>} false when abandoned
    */
-  scanIframes(document) {
-    const mediaElements = [];
-    const frameTags = document.getElementsByTagName('iframe');
-
-    Array.prototype.forEach.call(frameTags, (frame) => {
-      // Ignore frames we don't have permission to access (different origin)
-      try {
-        const childDocument = frame.contentDocument;
-        if (childDocument) {
-          const iframeMedia = this.scanForMedia(childDocument);
-          mediaElements.push(...iframeMedia);
-          logger.debug(`Found ${iframeMedia.length} media elements in iframe`);
-        }
-      } catch (e) {
-        logger.debug(`Cannot access iframe content (cross-origin): ${e.message}`);
-      }
-    });
-
-    return mediaElements;
-  }
-
-  /**
-   * Get media elements using site-specific container selectors
-   * @param {Document} document - Document to scan
-   * @returns {Array<HTMLMediaElement>} Found media elements
-   */
-  scanSiteSpecificContainers(document) {
-    const mediaElements = [];
-    const containerSelectors = this.siteHandler.getVideoContainerSelectors();
+  async scanDeep(document, { onCustomElement, onMedia, onShadowRoot }, isActive = () => true) {
     const audioEnabled = this.config.settings.audioBoolean;
+    const pending = [document];
+    let visited = 0;
+    let sliceStart = performance.now();
 
-    containerSelectors.forEach((selector) => {
-      try {
-        const containers = document.querySelectorAll(selector);
-        containers.forEach((container) => {
-          const containerMedia = dom.findMediaElements(container, audioEnabled);
-          mediaElements.push(...containerMedia);
-        });
-      } catch (e) {
-        logger.warn(`Invalid selector "${selector}": ${e.message}`);
+    while (pending.length > 0) {
+      const root = pending.pop();
+      const iterator = (root.ownerDocument || root).createNodeIterator(root, NodeFilter.SHOW_ELEMENT);
+
+      for (let element = iterator.nextNode(); element; element = iterator.nextNode()) {
+        const name = element.localName;
+        if (name === 'video' || (name === 'audio' && audioEnabled)) {
+          onMedia(element);
+        } else if (element.shadowRoot) {
+          onShadowRoot(element.shadowRoot);
+          pending.push(element.shadowRoot);
+        } else if (name === 'iframe') {
+          const frameDocument = this.unmanagedFrameDocument(element);
+          if (frameDocument) {
+            pending.push(frameDocument);
+          }
+        } else if (name.includes('-')) {
+          onCustomElement(element);
+        }
+
+        // The clock is read every few elements: reading it per element costs more
+        // than the walk.
+        visited += 1;
+        if (visited % DEEP_SCAN_CLOCK_INTERVAL === 0 && performance.now() - sliceStart >= DEEP_SCAN_SLICE_MS) {
+          await dom.yieldToPage();
+          if (!isActive()) {
+            return false;
+          }
+          sliceStart = performance.now();
+        }
       }
-    });
+    }
 
-    return mediaElements;
+    logger.debug(`Deep scan visited ${visited} elements`);
+    return true;
   }
 
   /**
-   * Comprehensive scan for all media elements
-   * @param {Document} document - Document to scan
-   * @returns {Array<HTMLMediaElement>} All found media elements
+   * A same-origin frame's document, unless a VSC instance there scans it. A frame
+   * reachable from the top skips its own scan (see initialize()) but still has an
+   * instance, so `skipped` decides, not the instance alone.
+   * @param {HTMLIFrameElement} frame
+   * @returns {Document|null}
+   * @private
    */
-  scanAll(document) {
-    const allMedia = [];
-
-    // Regular scan
-    const regularMedia = this.scanForMedia(document);
-    allMedia.push(...regularMedia);
-
-    // Site-specific container scan
-    const containerMedia = this.scanSiteSpecificContainers(document);
-    allMedia.push(...containerMedia);
-
-    // Iframe scan
-    const iframeMedia = this.scanIframes(document);
-    allMedia.push(...iframeMedia);
-
-    // Remove duplicates
-    const uniqueMedia = [...new Set(allMedia)];
-
-    logger.info(`Total unique media elements found: ${uniqueMedia.length}`);
-    return uniqueMedia;
+  unmanagedFrameDocument(frame) {
+    try {
+      const instance = frame.contentWindow?.VSC_controller;
+      return instance && !instance.skipped ? null : frame.contentDocument;
+    } catch {
+      // Cross-origin frame: not ours to read.
+      return null;
+    }
   }
 
   /**
