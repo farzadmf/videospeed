@@ -97,6 +97,21 @@ function init() {
   }
 }
 
+/** Hostnames of the pages this frame is embedded in, nearest first. */
+function ancestorHostnames() {
+  const hostnames = [];
+  for (const origin of location.ancestorOrigins ?? []) {
+    try {
+      hostnames.push(new URL(origin).hostname);
+    } catch {
+      // A sandboxed or opaque ancestor reports the origin "null". URL.canParse needs
+      // Chrome 120; we support 111.
+    }
+  }
+
+  return hostnames;
+}
+
 async function buildPayload(settingsReady) {
   await settingsReady;
 
@@ -105,7 +120,11 @@ async function buildPayload(settingsReady) {
   }
 
   const disabled = disabledForDocument || stored.enabled === false;
-  const blacklisted = isBlacklisted(stored.blacklist, location.hostname);
+
+  // A player in a frame has its own hostname, so a blocked site around it would never
+  // match. This world's Location is out of the page's reach.
+  const hostnames = [location.hostname, ...ancestorHostnames()];
+  const blacklisted = hostnames.some((hostname) => isBlacklisted(stored.blacklist, hostname));
 
   if (disabled || blacklisted) {
     return { abort: true };
