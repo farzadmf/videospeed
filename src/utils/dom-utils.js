@@ -36,6 +36,19 @@ export function isTypingContext(target) {
 window.VSC.DomUtils.isTypingContext = isTypingContext;
 
 /**
+ * The element a key event came from. A document listener sees `event.target`
+ * retargeted to the outermost shadow host, so a text box in a shadow root looks like a
+ * plain element. composedPath() starts at the real origin for open shadow roots; a
+ * closed root hides it, so only its host is left to test.
+ * @param {KeyboardEvent} event
+ * @returns {EventTarget}
+ */
+export function keyOrigin(event) {
+  const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+  return path[0] || event.target;
+}
+
+/**
  * Get all elements in shadow DOMs recursively
  * @param {Element} parent - Parent element to search
  * @returns {Array<Element>} Flattened array of all elements

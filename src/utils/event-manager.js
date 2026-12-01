@@ -142,7 +142,7 @@ export class EventManager {
     this.lastKeyEventSignature = eventSignature;
 
     // Ignore keydown event if typing in an input box
-    if (dom.isTypingContext(event.target)) {
+    if (dom.isTypingContext(dom.keyOrigin(event))) {
       return false;
     }
 
