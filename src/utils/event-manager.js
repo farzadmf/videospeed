@@ -90,11 +90,17 @@ export class EventManager {
   }
 
   /**
-   * Handle keydown events
+   * Handle keyup events
    * @param {KeyboardEvent} event - Keyboard event
    * @private
    */
   handleKeyUp(event) {
+    // Same check as keydown: with exclusive keys, the page's own keyup listeners on a
+    // text field would miss the key.
+    if (dom.isTypingContext(dom.keyOrigin(event))) {
+      return;
+    }
+
     const actionItem = this.config.getActionByKeyEvent(event);
 
     if (actionItem) {
