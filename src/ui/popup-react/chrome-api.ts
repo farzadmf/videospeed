@@ -143,8 +143,7 @@ export async function sendCommandWithGesture(commandId: number, target: string, 
 }
 
 export type VscStatus =
-  | { reachable: false }
-  | { abort: boolean; controllerCount: number; initialized: boolean; reachable: true };
+  { reachable: false } | { abort: boolean; controllerCount: number; initialized: boolean; reachable: true };
 
 export function getStatus(): Promise<VscStatus> {
   return new Promise((resolve) => {
