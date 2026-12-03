@@ -21,7 +21,7 @@ function mintFrameId() {
 
   const top = window === window.top ? 'TOP' : 'IFRAME';
 
-  let host = '';
+  let host;
   try {
     host = location.host || location.href.slice(0, 32);
   } catch {

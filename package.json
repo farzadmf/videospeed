@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^3.0.0",
-    "@eslint/js": "^9.35.0",
+    "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.2",
     "@thedutchcoder/postcss-rem-to-px": "^0.0.2",
     "@trivago/prettier-plugin-sort-imports": "*",
@@ -57,7 +57,7 @@
     "daisyui": "^5.1.7",
     "date-fns": "^4.1.0",
     "esbuild": "^0.28.2",
-    "eslint": "^9.35.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "*",
     "fs-extra": "^11.3.1",
     "globals": "^17.15.0",
