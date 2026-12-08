@@ -1,3 +1,4 @@
+import { stateManager } from '../core/state-manager.js';
 import * as dom from '../utils/dom-utils.js';
 import { logger } from '../utils/logger.js';
 
@@ -74,6 +75,13 @@ export class VideoMutationObserver {
           break;
       }
     });
+
+    // A page can drop a controller's box with no media event (YouTube's loading skeleton).
+    if (mutations.some((mutation) => mutation.removedNodes.length > 0)) {
+      for (const { video } of stateManager.getControllerEntries()) {
+        video.vsc?.restorePlacement();
+      }
+    }
   }
 
   /**
