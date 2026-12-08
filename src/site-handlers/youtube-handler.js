@@ -3,12 +3,23 @@
  */
 import { map } from 'lodash-es';
 
+import { SPB_CATEGORIES } from '../shared/defaults.js';
 import { hashPrefix } from '../utils/hash.js';
 import { logger } from '../utils/logger.js';
 import { playBeep } from '../utils/sound.js';
 import { BaseSiteHandler } from './base-handler.js';
 
 window.VSC = window.VSC || {};
+
+/** A SponsorBlock category's display name, such as "Self-promotion" */
+function categoryLabel(name) {
+  const known = SPB_CATEGORIES.find((c) => c.name === name)?.label;
+  if (known) {
+    return known;
+  }
+  const words = name.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 export class YouTubeHandler extends BaseSiteHandler {
   constructor(settings) {
@@ -284,6 +295,7 @@ export class YouTubeHandler extends BaseSiteHandler {
           color: s.color ?? null,
           end: s.end,
           full: s.actionType === 'full',
+          label: categoryLabel(s.category),
           start: s.start,
         }));
       }
@@ -429,31 +441,35 @@ export class YouTubeHandler extends BaseSiteHandler {
     }
     const totalDuration = this.video.duration;
 
-    const fullSegments = this.segments.filter((s) => s.actionType === 'full');
-    const skipSegments = this.segments.filter((s) => s.actionType !== 'full');
+    // A full-video label marks the whole video, as SponsorBlock shows it: a tag, not a
+    // timeline segment, which would cover the real segments.
+    for (const segment of this.segments.filter((s) => s.actionType === 'full')) {
+      const tag = document.createElement('span');
+      tag.className = 'vsc-full-label';
+      tag.textContent = categoryLabel(segment.category);
+      tag.style.backgroundColor = segment.color ?? '';
+      this.shadowManager.topContainer?.appendChild(tag);
+    }
 
-    [...fullSegments, ...skipSegments].forEach((segment) => {
-      const segmentDiv = document.createElement('div');
-      segmentDiv.className = 'vsc-progress-line-segment';
+    this.segments
+      .filter((s) => s.actionType !== 'full')
+      .forEach((segment) => {
+        const segmentDiv = document.createElement('div');
+        segmentDiv.className = 'vsc-progress-line-segment';
 
-      if (segment.actionType === 'full') {
-        segmentDiv.style.left = '0%';
-        segmentDiv.style.width = '100%';
-      } else {
         const leftPercent = (segment.start / totalDuration) * 100;
         const widthPercent = ((segment.end - segment.start) / totalDuration) * 100;
         segmentDiv.style.left = `${leftPercent}%`;
         segmentDiv.style.width = `${widthPercent}%`;
         segmentDiv.style.zIndex = '3';
-      }
 
-      if (segment.color) {
-        segmentDiv.style.backgroundColor = segment.color;
-      }
+        if (segment.color) {
+          segmentDiv.style.backgroundColor = segment.color;
+        }
 
-      this.segmentDivs.push(segmentDiv);
-      container.appendChild(segmentDiv);
-    });
+        this.segmentDivs.push(segmentDiv);
+        container.appendChild(segmentDiv);
+      });
   }
 
   /**
@@ -465,6 +481,7 @@ export class YouTubeHandler extends BaseSiteHandler {
     // the subtree), so container.removeChild on them would throw.
     const container = this.shadowManager.progressLineContainer;
     container?.querySelectorAll('.vsc-progress-line-segment').forEach((div) => div.remove());
+    this.shadowManager.topContainer?.querySelectorAll('.vsc-full-label').forEach((tag) => tag.remove());
     this.segmentDivs = [];
   }
 
@@ -482,7 +499,11 @@ export class YouTubeHandler extends BaseSiteHandler {
     if (!container || !container.isConnected) {
       return false;
     }
-    return container.querySelectorAll('.vsc-progress-line-segment').length === this.segments.length;
+    const full = this.segments.filter((s) => s.actionType === 'full').length;
+    return (
+      container.querySelectorAll('.vsc-progress-line-segment').length === this.segments.length - full &&
+      (this.shadowManager.topContainer?.querySelectorAll('.vsc-full-label').length ?? 0) === full
+    );
   }
 }
 

@@ -18,7 +18,7 @@ export type MediaEntry = {
   paused: boolean;
   playing: boolean;
   /** SponsorBlock-style marks on the timeline, in seconds; full covers the whole video */
-  segments: { color: string | null; end: number; full: boolean; start: number }[];
+  segments: { color: string | null; end: number; full: boolean; label: string; start: number }[];
   speed: number;
   /** pixels visible in the top-level viewport */
   visibleArea: number;

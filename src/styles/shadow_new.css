@@ -74,6 +74,14 @@
   outline-offset: 1px;
 }
 
+/* A SponsorBlock label for the whole video, such as "Sponsor" */
+.vsc-full-label {
+  border-radius: 3px;
+  color: black;
+  font-weight: 600;
+  padding: 0 4px;
+}
+
 #vsc-progress-lines {
   --prog-height: 5px;
 

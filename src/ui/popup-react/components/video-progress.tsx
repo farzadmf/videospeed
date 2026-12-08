@@ -42,17 +42,19 @@ export const VideoProgress = ({ video }: { video: VideoItem }) => {
           className="bg-base-content/25 absolute inset-y-0 left-0"
           style={{ width: percent(bufferedEnd, duration) }}
         />
-        {segments.map((s) => (
-          <div
-            className="absolute inset-y-0"
-            key={`${s.start}-${s.end}`}
-            style={{
-              backgroundColor: s.color ?? SEGMENT_COLOR,
-              left: s.full ? 0 : percent(s.start, duration),
-              width: s.full ? '100%' : percent(s.end - s.start, duration),
-            }}
-          />
-        ))}
+        {segments
+          .filter((s) => !s.full)
+          .map((s) => (
+            <div
+              className="absolute inset-y-0"
+              key={`${s.start}-${s.end}`}
+              style={{
+                backgroundColor: s.color ?? SEGMENT_COLOR,
+                left: percent(s.start, duration),
+                width: percent(s.end - s.start, duration),
+              }}
+            />
+          ))}
         {/* Snapshots arrive once a second; easing over that second keeps a playing bar moving. */}
         <div
           className={`absolute inset-y-0 left-0 rounded-full bg-red-600 ${playing ? 'transition-[width] duration-1000 ease-linear' : ''}`}
@@ -65,6 +67,17 @@ export const VideoProgress = ({ video }: { video: VideoItem }) => {
           {formatTime(currentTime)} / {formatTime(duration)}
         </span>
         <span>{Math.round((currentTime / duration) * 100)}%</span>
+        {segments
+          .filter((s) => s.full)
+          .map((s) => (
+            <span
+              className="rounded-sm px-1 font-semibold text-black"
+              key={s.label}
+              style={{ backgroundColor: s.color ?? SEGMENT_COLOR }}
+            >
+              {s.label}
+            </span>
+          ))}
         {(muted || volume < 1) && <span>{muted ? '🔇' : `🔊${Math.round(volume * 100)}%`}</span>}
         <span>−{formatTime(left)}</span>
       </div>
