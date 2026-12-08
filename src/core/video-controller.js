@@ -221,9 +221,7 @@ export class VideoController {
     // Apply all CSS classes at once to prevent race condition flash
     const cssClasses = ['vsc-main'];
 
-    // Only hide controller if video has no source AND is not ready/functional
-    // This prevents hiding controllers for live streams or dynamically loaded videos
-    if (!this.video.currentSrc && !this.video.src && this.video.readyState < 2) {
+    if (this.hasNoSource()) {
       cssClasses.push('vsc-nosource');
     }
 
@@ -467,6 +465,12 @@ export class VideoController {
       this.video.addEventListener(type, () => this.restorePlacement(), { signal: this.signal });
     }
 
+    // `emptied` is the only signal when a page unloads media by clearing the source and
+    // calling load(): nothing loads, so no `loadstart` follows.
+    for (const type of ['emptied', 'loadstart']) {
+      this.video.addEventListener(type, () => this.syncSourceAvailability(), { signal: this.signal });
+    }
+
     for (const type of ['emptied', 'ended', 'pause', 'play']) {
       this.video.addEventListener(type, () => this.updatePausedMarker(), { signal: this.signal });
     }
@@ -549,17 +553,9 @@ export class VideoController {
       }
 
       mutations.forEach((mutation) => {
-        if (
-          mutation.type === 'attributes' &&
-          (mutation.attributeName === 'src' || mutation.attributeName === 'currentSrc')
-        ) {
+        if (mutation.type === 'attributes' && mutation.attributeName === 'src') {
           logger.debug('Mutation of A/V element detected');
-          const wrapper = this.wrapperDiv;
-          if (!mutation.target.src && !mutation.target.currentSrc) {
-            wrapper.classList.add('vsc-nosource');
-          } else {
-            wrapper.classList.remove('vsc-nosource');
-
+          if (!this.syncSourceAvailability()) {
             this.actionHandler.adjustSpeed(this.video);
             this.shadowManager.adjustLocation();
           }
@@ -567,9 +563,39 @@ export class VideoController {
       });
     });
 
+    // currentSrc is a property, not an attribute, so it never makes a record.
     this.targetObserver.observe(this.video, {
-      attributeFilter: ['src', 'currentSrc'],
+      attributeFilter: ['src'],
     });
+  }
+
+  /**
+   * Whether the video has nothing to play and nothing it could load. A page that
+   * unloads media (removeAttribute('src') or src = '', then load()) leaves currentSrc
+   * on the last resource, and the src property of an empty attribute resolves to the
+   * page URL, so neither tells. Media that has data stays available: removing src
+   * without load() keeps the old resource playing.
+   * @returns {boolean}
+   */
+  hasNoSource() {
+    const video = this.video;
+    if (video.readyState >= 2) {
+      return false;
+    }
+
+    return !video.getAttribute('src') && !video.srcObject && !video.querySelector('source');
+  }
+
+  /**
+   * Re-derive vsc-nosource, the final hide: a speed flash cannot show the controller
+   * of unloaded media, such as a spent ad video left over the real one.
+   * @returns {boolean} whether the video has no source
+   */
+  syncSourceAvailability() {
+    const noSource = this.hasNoSource();
+    this.wrapperDiv?.classList.toggle('vsc-nosource', noSource);
+
+    return noSource;
   }
 
   setupIntersectionObserver() {
