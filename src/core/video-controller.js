@@ -14,6 +14,9 @@ import { stateManager } from './state-manager.js';
 
 window.VSC = window.VSC || {};
 
+const MAX_RESTORES = 3;
+const RESTORE_WINDOW_MS = 10000;
+
 export class VideoController {
   /**
    * @param {HTMLMediaElement & { vsc?: VideoController }} target - Video element
@@ -42,6 +45,8 @@ export class VideoController {
     this.flashRing = null;
     // Set by insertIntoDOM when the controller sits in the video's player box
     this.placement = null;
+    this.placementAbandoned = false;
+    this.restoreTimes = [];
     this.pulseAnimation = null;
     // Set by a site handler that marks segments on the progress line (SponsorBlock), so
     // the popup can draw them too: [{color, end, full, start}], in seconds.
@@ -350,12 +355,21 @@ export class VideoController {
       return;
     }
 
-    const inPlace = this.wrapperDiv.isConnected && this.placement.box.contains(this.video);
-    if (inPlace) {
+    const boxHoldsVideo = this.placement.box.isConnected && this.placement.box.contains(this.video);
+    if (this.wrapperDiv.isConnected && boxHoldsVideo) {
       return;
     }
 
-    logger.debug('[placement] the player box no longer holds the video; placing the controller again');
+    // The box dropped only the controller: it removes what it did not add, so inserting
+    // again would loop. The cap stops any other loop.
+    const now = Date.now();
+    this.restoreTimes = this.restoreTimes.filter((t) => now - t < RESTORE_WINDOW_MS);
+    this.restoreTimes.push(now);
+    if (boxHoldsVideo || this.restoreTimes.length > MAX_RESTORES) {
+      logger.warn('[placement] the page keeps removing the controller from its player; using the page root');
+      this.placementAbandoned = true;
+    }
+
     this.insertIntoDOM(document, this.wrapperDiv);
 
     // The new place can differ, or be the page root when the player no longer renders it.
@@ -391,7 +405,8 @@ export class VideoController {
     const fragment = document.createDocumentFragment();
     fragment.appendChild(wrapper);
 
-    this.placement = this.wantsPlayerPlacement() ? placeInPlayer(this.video) : null;
+    const inPlayer = this.wantsPlayerPlacement() && !this.placementAbandoned;
+    this.placement = inPlayer ? placeInPlayer(this.video) : null;
 
     if (this.placement) {
       if (this.placement.slot) {
