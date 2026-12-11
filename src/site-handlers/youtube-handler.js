@@ -11,6 +11,12 @@ import { BaseSiteHandler } from './base-handler.js';
 
 window.VSC = window.VSC || {};
 
+/** ?v= on a watch page, the path on Shorts */
+function currentVideoId() {
+  const url = new URL(location.href);
+  return url.searchParams.get('v') ?? url.pathname.match(/^\/shorts\/([^/?#]+)/)?.[1] ?? null;
+}
+
 /** A SponsorBlock category's display name, such as "Self-promotion" */
 function categoryLabel(name) {
   const known = SPB_CATEGORIES.find((c) => c.name === name)?.label;
@@ -219,14 +225,14 @@ export class YouTubeHandler extends BaseSiteHandler {
    * Handles sponsored segments from the video that can be skipped.
    * Uses SponsorBlock's privacy-preserving hash-prefix endpoint so the plaintext
    * videoID never leaves the browser.
+   * @param {string|null} videoId
    * @returns {Promise<Array<{start: number, end: number, category: string}>>}
    */
-  async initSkipSegments() {
+  async initSkipSegments(videoId) {
     if (!this.spb_enabled) {
       return [];
     }
 
-    const videoId = new URL(location.href).searchParams.get('v');
     logger.info('[initSkipSegments] videoId', videoId);
 
     if (!videoId) {
@@ -272,7 +278,13 @@ export class YouTubeHandler extends BaseSiteHandler {
     this.stopSkipSegments();
 
     const fetchAndUpdate = async () => {
-      const newSegments = await this.initSkipSegments();
+      const videoId = currentVideoId();
+      const newSegments = await this.initSkipSegments(videoId);
+
+      // A video switch during the fetch makes its result stale.
+      if (currentVideoId() !== videoId) {
+        return;
+      }
 
       const dataChanged =
         newSegments.length !== this.segments.length ||
@@ -289,17 +301,15 @@ export class YouTubeHandler extends BaseSiteHandler {
       this.#clearSegments();
       this.segments = newSegments;
       this.#renderSegments();
-
-      if (this.video?.vsc) {
-        this.video.vsc.skipSegments = newSegments.map((s) => ({
-          color: s.color ?? null,
-          end: s.end,
-          full: s.actionType === 'full',
-          label: categoryLabel(s.category),
-          start: s.start,
-        }));
-      }
+      this.#publishSegments();
     };
+
+    // YouTube reuses the element for the next video: clear on a new source, then fetch
+    // once its metadata, and so its URL, is in.
+    this.handleSourceChange = () => this.#resetSegments();
+    this.handleMetadata = () => fetchAndUpdate();
+    this.video.addEventListener('loadstart', this.handleSourceChange);
+    this.video.addEventListener('loadedmetadata', this.handleMetadata);
 
     const startInterval = () => {
       fetchAndUpdate();
@@ -331,6 +341,13 @@ export class YouTubeHandler extends BaseSiteHandler {
     if (this.handleTimeUpdateForSkip && this.video) {
       this.video.removeEventListener('timeupdate', this.handleTimeUpdateForSkip);
       this.handleTimeUpdateForSkip = null;
+    }
+
+    if (this.handleSourceChange && this.video) {
+      this.video.removeEventListener('loadstart', this.handleSourceChange);
+      this.video.removeEventListener('loadedmetadata', this.handleMetadata);
+      this.handleSourceChange = null;
+      this.handleMetadata = null;
     }
   }
 
@@ -476,6 +493,29 @@ export class YouTubeHandler extends BaseSiteHandler {
    * Remove all rendered segment divs from the progress bar.
    * @private
    */
+  #resetSegments() {
+    this.#clearSegments();
+    this.segments = [];
+    this.skipHistory = [];
+    this.skippedSegmentIds.clear();
+    this.#publishSegments();
+  }
+
+  /** For the popup's progress bar. */
+  #publishSegments() {
+    if (!this.video?.vsc) {
+      return;
+    }
+
+    this.video.vsc.skipSegments = this.segments.map((s) => ({
+      color: s.color ?? null,
+      end: s.end,
+      full: s.actionType === 'full',
+      label: categoryLabel(s.category),
+      start: s.start,
+    }));
+  }
+
   #clearSegments() {
     // Query the live container; cached divs may be orphaned (YouTube re-rendered
     // the subtree), so container.removeChild on them would throw.
