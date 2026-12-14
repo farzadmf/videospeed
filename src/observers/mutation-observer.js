@@ -8,6 +8,11 @@ import { logger } from '../utils/logger.js';
 
 window.VSC = window.VSC || {};
 
+// Chrome can hold back idle callbacks for as long as a busy or background tab keeps
+// mutating, and each held batch keeps its records and their removed DOM alive. Past this
+// many buffered records, the buffer is dropped and the flush rescans instead.
+const MAX_PENDING_MUTATIONS = 1000;
+
 export class VideoMutationObserver {
   constructor(config, onVideoFound, onVideoRemoved, mediaObserver, onRescanNeeded = () => {}) {
     this.config = config;
@@ -15,7 +20,7 @@ export class VideoMutationObserver {
     this.onVideoFound = onVideoFound;
     this.onVideoRemoved = onVideoRemoved;
     // Asks the owner for a deep scan when media may have appeared without a mutation
-    // to walk: a late custom element definition, a replaced <html>.
+    // to walk: a late custom element definition, a replaced <html>, dropped records.
     this.onRescanNeeded = onRescanNeeded;
 
     this.observer = null;
@@ -29,6 +34,11 @@ export class VideoMutationObserver {
     // Names, not elements: most hyphenated tags on framework pages are never defined,
     // and holding the elements would keep detached DOM alive.
     this.awaitedDefinitions = new Set();
+
+    // Batches from the document and shadow-root observers, behind one idle callback.
+    this.idleCallbackId = null;
+    this.overflowed = false;
+    this.pending = [];
   }
 
   /**
@@ -40,9 +50,7 @@ export class VideoMutationObserver {
       // Process mutations when the browser is genuinely idle — no forced timeout.
       // Sites do async post-load init that's sensitive to DOM insertions; a
       // forced timeout can fire during that window.
-      requestIdleCallback(() => {
-        this.processMutations(mutations);
-      });
+      this.enqueueMutations(mutations);
     });
 
     const observerOptions = {
@@ -53,6 +61,70 @@ export class VideoMutationObserver {
 
     this.observer.observe(document, observerOptions);
     logger.debug('Video mutation observer started');
+  }
+
+  /**
+   * Buffer a batch behind the one pending idle callback.
+   * @param {Array<MutationRecord>} mutations
+   * @private
+   */
+  enqueueMutations(mutations) {
+    if (this.stopped || mutations.length === 0) {
+      return;
+    }
+
+    if (!this.overflowed) {
+      if (this.pending.length + mutations.length > MAX_PENDING_MUTATIONS) {
+        this.pending = [];
+        this.overflowed = true;
+      } else {
+        this.pending.push(...mutations);
+      }
+    }
+
+    this.idleCallbackId ??= requestIdleCallback(() => this.flushMutations());
+  }
+
+  /** @private */
+  flushMutations() {
+    const { overflowed, pending } = this;
+    this.idleCallbackId = null;
+    this.overflowed = false;
+    this.pending = [];
+
+    if (this.stopped) {
+      return;
+    }
+
+    // The dropped records may have added media or removed controlled media.
+    if (overflowed) {
+      this.reconcileTrackedMedia();
+      this.onRescanNeeded();
+      return;
+    }
+
+    this.processMutations(pending);
+  }
+
+  /**
+   * After an overflow, remove controllers whose media left the page and recheck the rest.
+   * Reads the registry directly: getControllerEntries() drops disconnected entries
+   * without removing their controllers.
+   * @private
+   */
+  reconcileTrackedMedia() {
+    for (const info of [...stateManager.controllers.values()]) {
+      const media = info.controller?.video || info.element;
+      if (!media) {
+        continue;
+      }
+
+      if (media.isConnected) {
+        this.recheckVideoElement(media);
+      } else {
+        this.onVideoRemoved(media);
+      }
+    }
   }
 
   /**
@@ -270,11 +342,7 @@ export class VideoMutationObserver {
       return; // Already observing
     }
 
-    const shadowObserver = new MutationObserver((mutations) => {
-      requestIdleCallback(() => {
-        this.processMutations(mutations);
-      });
-    });
+    const shadowObserver = new MutationObserver((mutations) => this.enqueueMutations(mutations));
 
     const observerOptions = {
       attributeFilter: ['aria-hidden', 'data-focus-method'],
@@ -330,6 +398,13 @@ export class VideoMutationObserver {
    */
   stop() {
     this.stopped = true;
+
+    if (this.idleCallbackId !== null) {
+      cancelIdleCallback(this.idleCallbackId);
+    }
+    this.idleCallbackId = null;
+    this.overflowed = false;
+    this.pending = [];
 
     if (this.observer) {
       this.observer.disconnect();
