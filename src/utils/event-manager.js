@@ -14,6 +14,22 @@ import { getBaseURL } from '../utils/url.js';
 
 window.VSC = window.VSC || {};
 
+/**
+ * Whether a pointer or click event came from a VSC controller. Inside another
+ * component's shadow root, a document listener sees event.target retargeted to that
+ * component's host; composedPath() still holds the controller.
+ * @param {Event} event
+ * @returns {boolean}
+ */
+function isControllerEvent(event) {
+  const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+  if (path.length > 0) {
+    return path.some((node) => node?.localName === 'vsc-controller');
+  }
+
+  return Boolean(event.target?.closest?.('vsc-controller'));
+}
+
 export class EventManager {
   /**
    * @param {VideoSpeedConfig} config - config handler
@@ -23,6 +39,12 @@ export class EventManager {
     this.actionHandler = actionHandler;
     this.listeners = new Map();
     this.coolDown = false;
+
+    // ratechange is not composed: it stops at a shadow root, so the document listener
+    // never sees it for media inside one. Shadow roots that hold a controlled video get
+    // their own listener, counted per controller.
+    this.shadowRateCounts = new Map();
+    this.rateChangeHandler = (event) => this.handleRateChange(event);
 
     // Event deduplication to prevent duplicate key processing
     this.lastKeyEventSignature = null;
@@ -191,8 +213,7 @@ export class EventManager {
    */
   setupUserGestureListener(document) {
     const gestureHandler = (event) => {
-      // Skip clicks on our own controller (shadow host retargeted at boundary)
-      if (event.target?.closest?.('vsc-controller')) {
+      if (isControllerEvent(event)) {
         return;
       }
       this.lastUserInteractionAt = event.timeStamp;
@@ -215,8 +236,7 @@ export class EventManager {
    * @param {Document} document - Document to attach events to
    */
   setupRateChangeListener(document) {
-    const rateChangeHandler = (event) => this.handleRateChange(event);
-    document.addEventListener('ratechange', rateChangeHandler, true);
+    document.addEventListener('ratechange', this.rateChangeHandler, true);
 
     // Store reference for cleanup
     if (!this.listeners.has(document)) {
@@ -224,9 +244,44 @@ export class EventManager {
     }
     this.listeners.get(document).push({
       type: 'ratechange',
-      handler: rateChangeHandler,
+      handler: this.rateChangeHandler,
       useCapture: true,
     });
+  }
+
+  /**
+   * Listen for ratechange on the shadow root that holds a controlled video.
+   * @param {Node} root - The video's getRootNode()
+   * @returns {ShadowRoot|null} the root now listened on, for unobserveShadowRateChange()
+   */
+  observeShadowRateChange(root) {
+    if (!(root instanceof ShadowRoot)) {
+      return null;
+    }
+
+    const count = this.shadowRateCounts.get(root) ?? 0;
+    if (count === 0) {
+      root.addEventListener('ratechange', this.rateChangeHandler, true);
+    }
+    this.shadowRateCounts.set(root, count + 1);
+
+    return root;
+  }
+
+  /** @param {ShadowRoot|null} root - What observeShadowRateChange() returned */
+  unobserveShadowRateChange(root) {
+    const count = root && this.shadowRateCounts.get(root);
+    if (!count) {
+      return;
+    }
+
+    if (count > 1) {
+      this.shadowRateCounts.set(root, count - 1);
+      return;
+    }
+
+    root.removeEventListener('ratechange', this.rateChangeHandler, true);
+    this.shadowRateCounts.delete(root);
   }
 
   /**
@@ -444,6 +499,11 @@ export class EventManager {
     });
 
     this.listeners.clear();
+
+    for (const root of this.shadowRateCounts.keys()) {
+      root.removeEventListener('ratechange', this.rateChangeHandler, true);
+    }
+    this.shadowRateCounts.clear();
 
     if (this.coolDown) {
       clearTimeout(this.coolDown);

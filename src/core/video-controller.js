@@ -317,6 +317,9 @@ export class VideoController {
 
     this.controllerDiv = this.shadowManager.controllerDiv;
 
+    // Before initializeSpeed(): its write fires a ratechange that must reach the listener.
+    this.rateChangeRoot = this.actionHandler.eventManager?.observeShadowRateChange(this.video.getRootNode()) ?? null;
+
     this.initializeSpeed();
     this.startHandlers();
     this.renderInitialValues();
@@ -751,6 +754,9 @@ export class VideoController {
     this.shadowManager.disableAnchorPositioning();
 
     this.stopHandlers();
+
+    this.actionHandler.eventManager?.unobserveShadowRateChange(this.rateChangeRoot);
+    this.rateChangeRoot = null;
 
     stateManager.removeController(this.controllerId);
 
