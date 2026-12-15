@@ -33,9 +33,9 @@ export const KeyBindings = ({ settings, update }: Props) => {
       <table className="table text-base">
         <thead>
           <tr className="text-base">
-            <th className="w-1/5">Command</th>
+            <th>Command</th>
             <th>Modifiers</th>
-            <th>Key</th>
+            <th className="w-36">Key</th>
             <th>Value(s)</th>
             <th></th>
           </tr>

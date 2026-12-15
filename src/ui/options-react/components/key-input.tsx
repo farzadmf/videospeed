@@ -32,7 +32,7 @@ type KeyInputProps = {
 // capture up to the caller (which reflects them in the modifier checkboxes).
 export const KeyInput = ({ code, onCapture }: KeyInputProps) => (
   <input
-    className="input input-bordered w-full"
+    className="input input-bordered w-36"
     type="text"
     readOnly
     placeholder="press a key"
