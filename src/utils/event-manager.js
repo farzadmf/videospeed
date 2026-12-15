@@ -469,14 +469,18 @@ export class EventManager {
    * @param {Element} controller - Controller element
    */
   showController(controller) {
-    // startHidden is a standing preference until the user shows or hides this
-    // controller by hand.
-    if (this.config.settings.startHidden && !controller.classList.contains('vsc-manual')) {
+    // A flash answers the user's action, so only the user's own hide (V) refuses it.
+    // startHidden is a resting state the timed flash returns to.
+    if (controller.classList.contains('vsc-manual') && controller.classList.contains('vsc-hidden')) {
       return;
     }
 
-    // A visible controller already shows the change.
-    if (!controller.classList.contains('vsc-hidden')) {
+    // A visible controller already shows the change. Read what is rendered:
+    // startHidden hides through --visibility, not vsc-hidden. One mid-flash is visible
+    // only through vsc-show, so it re-arms the timer.
+    const style = getComputedStyle(controller);
+    const visible = style.display !== 'none' && style.visibility !== 'hidden';
+    if (visible && !controller.classList.contains('vsc-show')) {
       return;
     }
 
