@@ -95,7 +95,10 @@ export const App = () => {
   }, []);
 
   const availability = availabilityOf(probe);
-  const { compact } = settings;
+
+  // Compact trims the video list's surroundings. With no list, it would leave a bare
+  // message and hide the footer, Enable included, with nothing saying why.
+  const compact = settings.compact && availability === 'active' && videos.length > 0;
 
   const toggleEnabled = () => {
     const next = !settings.enabled;
