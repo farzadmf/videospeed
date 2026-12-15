@@ -21,3 +21,11 @@ html {
 table {
   font-size: 1rem;
 }
+
+/* daisyUI 5.8 switches selects to appearance: base-select where Chrome supports it.
+   There the selected text ignores the end padding and runs under daisyUI's arrow,
+   without an ellipsis. The classic appearance keeps the text clear of the arrow. */
+.select,
+.select select {
+  appearance: none;
+}
