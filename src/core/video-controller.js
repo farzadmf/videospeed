@@ -283,7 +283,6 @@ export class VideoController {
     // Set up control events
     this.controlsManager.setupControlEvents({
       shadow: this.shadowManager.shadow,
-      video: this.video,
       wrapperDiv: this.wrapperDiv,
     });
 

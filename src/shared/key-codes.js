@@ -123,3 +123,52 @@ export const KEY_CODES = {
   221: ']',
   222: "'",
 };
+
+// A wheel notch is bound like a key: its code sits in the same binding table. No key event produces these codes,
+// so keyboard matching never selects a wheel binding.
+export const WHEEL_CODES = Object.freeze({ DOWN: 'WheelDown', UP: 'WheelUp' });
+
+export const WHEEL_LABELS = Object.freeze({
+  [WHEEL_CODES.DOWN]: 'Wheel Down',
+  [WHEEL_CODES.UP]: 'Wheel Up',
+});
+
+// Shift+wheel arrives as horizontal scroll (deltaY 0) on most platforms.
+const wheelDelta = (event) => event.deltaY || event.deltaX || 0;
+
+// The binding fields a wheel event maps to, or null when it can never be a shortcut. The options page records
+// this value and the controller matches against it, so the two agree on what was pressed.
+// Ctrl is never a shortcut: browsers deliver pinch and Ctrl+wheel zoom as ctrl-modified wheel events.
+// Meta is never a shortcut: bindings cannot store it.
+export function wheelInputFromEvent(event) {
+  const delta = wheelDelta(event);
+  if (!delta || event.ctrlKey || event.metaKey) {
+    return null;
+  }
+
+  return {
+    alt: !!event.altKey,
+    code: delta < 0 ? WHEEL_CODES.UP : WHEEL_CODES.DOWN,
+    ctrl: false,
+    shift: !!event.shiftKey,
+  };
+}
+
+// Modifiers match exactly, Shift included, so plain wheel and Shift+wheel can carry different actions.
+export function matchesWheelInput(binding, input) {
+  return (
+    binding.code === input.code &&
+    !!binding.alt === input.alt &&
+    !!binding.shift === input.shift &&
+    !!binding.ctrl === input.ctrl
+  );
+}
+
+// Chromium and Safari report every device in pixels: a wheel notch is about 100 px, a touchpad frame 1-15 px.
+// Firefox reports wheel notches in lines, which always pass.
+const TOUCHPAD_DELTA_PX = 50;
+
+// A touchpad scroll is a stream of small events; one action per event would be uncontrollable.
+export function isTouchpadScroll(event) {
+  return event.deltaMode === WheelEvent.DOM_DELTA_PIXEL && Math.abs(wheelDelta(event)) < TOUCHPAD_DELTA_PX;
+}

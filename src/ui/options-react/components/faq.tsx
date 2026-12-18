@@ -32,6 +32,18 @@ const ENTRIES = [
     ),
   },
   {
+    q: 'Mouse wheel',
+    a: (
+      <>
+        The wheel does nothing until you bind it. Click a shortcut's key field and scroll up or down over it; hold Alt
+        or Shift to record a chord. For the old behavior, bind <code>Wheel Up</code> to Increase speed and{' '}
+        <code>Wheel Down</code> to Decrease speed, each with value <code>0.1</code>. A wheel shortcut fires only while
+        the pointer rests on the controller, and only for a mouse wheel with distinct notches: pages ignore touchpad
+        scrolling.
+      </>
+    ),
+  },
+  {
     q: 'Controller not showing',
     a: "The extension only works with HTML5 video/audio. If you don't see controls, the site may use a non-standard player. Try reloading. Very small or zero-size videos hide the controller automatically.",
   },

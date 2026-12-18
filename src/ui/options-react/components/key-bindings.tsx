@@ -20,11 +20,10 @@ export const KeyBindings = ({ settings, update }: Props) => {
 
   const removeBinding = (target: KeyBinding) => update({ keyBindings: bindings.filter((b) => b !== target) });
 
+  // An action may have several rows, e.g. a key and a wheel direction.
   const usedNames = new Set(bindings.map((b) => b.action.name));
-  const available = ALL_ACTIONS.filter((a) => !usedNames.has(a.name));
-
   const addBinding = () => {
-    const action = available[0] ?? ALL_ACTIONS[0];
+    const action = ALL_ACTIONS.find((a) => !usedNames.has(a.name)) ?? ALL_ACTIONS[0];
     update({ keyBindings: [...bindings, { action, code: '' }] });
   };
 
@@ -55,7 +54,7 @@ export const KeyBindings = ({ settings, update }: Props) => {
                     onChange={(e) => setBinding(b, { action: actionByName(e.target.value) as ActionDef })}
                   >
                     {ALL_ACTIONS.map((a) => (
-                      <option key={a.name} value={a.name} disabled={a.name !== b.action.name && usedNames.has(a.name)}>
+                      <option key={a.name} value={a.name}>
                         {a.description}
                       </option>
                     ))}
@@ -105,11 +104,9 @@ export const KeyBindings = ({ settings, update }: Props) => {
         </tbody>
       </table>
 
-      {available.length > 0 && (
-        <button className="btn btn-primary self-start" onClick={addBinding}>
-          Add New
-        </button>
-      )}
+      <button className="btn btn-primary self-start" onClick={addBinding}>
+        Add New
+      </button>
     </div>
   );
 };

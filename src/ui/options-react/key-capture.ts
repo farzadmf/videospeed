@@ -1,4 +1,4 @@
-import { BLACKLISTED_CODES, BLACKLISTED_KEYS, KEYS } from '@key-codes';
+import { BLACKLISTED_CODES, BLACKLISTED_KEYS, KEYS, WHEEL_LABELS } from '@key-codes';
 import type { KeyboardEvent } from 'react';
 
 // Resolved once; used to label a physical code per the active keyboard layout.
@@ -23,7 +23,8 @@ export function displayLabelForCode(code: string): string {
   }
 
   const strip = (s: string) => s.replace(/^(Key|Digit)/, '');
-  const fallback = () => strip((KEYS as Record<string, string>)[code] || code);
+  const fallback = () =>
+    (WHEEL_LABELS as Record<string, string>)[code] || strip((KEYS as Record<string, string>)[code] || code);
 
   return code.startsWith('Numpad') ? fallback() : layoutMap?.get(code) || fallback();
 }

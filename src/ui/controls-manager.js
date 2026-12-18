@@ -1,6 +1,7 @@
 /**
  * Control button interactions and event handling
  */
+import { isTouchpadScroll, matchesWheelInput, wheelInputFromEvent } from '../shared/key-codes.js';
 import { logger } from '../utils/logger.js';
 
 window.VSC = window.VSC || {};
@@ -14,12 +15,11 @@ export class ControlsManager {
   /**
    * Set up control button event listeners
    * @param {ShadowRoot} shadow - Shadow root containing controls
-   * @param {HTMLVideoElement} video - Associated video element
    */
-  setupControlEvents({ shadow, video, wrapperDiv }) {
+  setupControlEvents({ shadow, wrapperDiv }) {
     this.setupDragHandler({ shadow, wrapperDiv });
     this.setupButtonHandlers(shadow);
-    this.setupWheelHandler(shadow, video);
+    this.setupWheelHandler(shadow);
     this.setupClickPrevention(shadow);
   }
 
@@ -102,26 +102,19 @@ export class ControlsManager {
   }
 
   /**
-   * Set up mouse wheel handler for speed control with touchpad filtering
+   * Read the mouse wheel over the controller as a shortcut input. A notch becomes a code (WheelUp/WheelDown) that
+   * is looked up in the key binding table. With no wheel binding (the default), the page scrolls as usual.
    *
-   * Cross-browser wheel event behavior:
-   * - Chrome/Safari/Edge: ALL devices use DOM_DELTA_PIXEL (mouse wheels ~100px, touchpads ~1-15px)
-   * - Firefox: Mouse wheels use DOM_DELTA_LINE, touchpads use DOM_DELTA_PIXEL
-   *
-   * Detection strategy: Use magnitude threshold in DOM_DELTA_PIXEL mode to distinguish
-   * mouse wheels (±100px typical) from touchpads (±1-15px typical). Threshold of 50px
-   * provides safety margin based on empirical browser testing.
+   * The listener stays on the controller: a document-level wheel listener suppresses the legacy `mousewheel` event
+   * that some players use for their own volume control.
    *
    * @param {ShadowRoot} shadow - Shadow root
-   * @param {HTMLVideoElement} video - Video element
    * @private
    */
-  setupWheelHandler(shadow, video) {
+  setupWheelHandler(shadow) {
     const controller = shadow.querySelector('#vsc-pill');
 
-    // Hover dwell gate: only allow wheel events after the cursor has rested on the
-    // controller for HOVER_DWELL_MS. Prevents accidental speed changes when scrolling
-    // through feed-based sites (Twitter, Reddit) where the cursor briefly passes over.
+    // On feeds the controller slides under a pointer that only scrolls past; that is never intent.
     const HOVER_DWELL_MS = 300;
     let hoverStart = 0;
 
@@ -136,41 +129,27 @@ export class ControlsManager {
     controller.addEventListener(
       'wheel',
       (event) => {
-        // Trackpad pinch and Ctrl+wheel zoom arrive as ctrl-modified wheel events;
-        // leave them to the browser.
-        if (event.ctrlKey) {
-          logger.debug('Browser zoom gesture ignored');
+        const input = wheelInputFromEvent(event);
+        const actionItem = input && this.config.settings.keyBindings.find((b) => matchesWheelInput(b, input));
+        if (!actionItem) {
           return;
         }
 
-        // Reject wheel events before hover dwell threshold is met
         if (event.timeStamp - hoverStart < HOVER_DWELL_MS) {
           logger.debug('Wheel ignored: hover dwell threshold not met');
           return;
         }
 
-        // Detect and filter touchpad events to prevent interference during page scrolling
-        if (event.deltaMode === event.DOM_DELTA_PIXEL) {
-          // Chrome/Safari/Edge: Use magnitude to distinguish mouse wheel (>50px) from touchpad (<50px)
-          const TOUCHPAD_THRESHOLD = 50;
-          if (Math.abs(event.deltaY) < TOUCHPAD_THRESHOLD) {
-            logger.debug(`Touchpad scroll detected (deltaY: ${event.deltaY}) - ignoring`);
-            return;
-          }
+        if (isTouchpadScroll(event)) {
+          logger.debug('Wheel ignored: touchpad scroll');
+          return;
         }
-        // Firefox: DOM_DELTA_LINE events are typically legitimate mouse wheels, allow them
 
+        // A notch that runs an action must not also scroll the page, whatever exclusiveKeys says.
         event.preventDefault();
 
-        const delta = Math.sign(event.deltaY);
-        const step = 0.1;
-        const speedDelta = delta < 0 ? step : -step;
-
-        this.actionHandler.adjustSpeed(video, speedDelta, { relative: true, source: 'action-handler' });
-
-        logger.debug(
-          `Wheel control: adjusting speed by ${speedDelta} (deltaMode: ${event.deltaMode}, deltaY: ${event.deltaY})`
-        );
+        // The event starts in this controller's shadow root, so runAction acts on this controller's video only.
+        this.actionHandler.runAction({ actionItem, event });
       },
       { passive: false }
     );

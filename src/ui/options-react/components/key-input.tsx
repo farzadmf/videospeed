@@ -1,3 +1,6 @@
+import { isTouchpadScroll, wheelInputFromEvent } from '@key-codes';
+import { useEffect, useRef, useState } from 'react';
+
 import { captureKey, displayLabelForCode } from '../key-capture';
 
 type Mods = { alt: boolean; shift: boolean; ctrl: boolean };
@@ -28,29 +31,68 @@ type KeyInputProps = {
   onCapture: (code: string, mods: Mods) => void;
 };
 
-// Records a physical key on keydown; also lifts the modifiers held during
-// capture up to the caller (which reflects them in the modifier checkboxes).
-export const KeyInput = ({ code, onCapture }: KeyInputProps) => (
-  <input
-    className="input input-bordered w-36"
-    type="text"
-    readOnly
-    placeholder="press a key"
-    value={displayLabelForCode(code)}
-    onKeyDown={(e) => {
-      const result = captureKey(e);
+// Records a physical key on keydown, or a wheel scroll while focused; also lifts the modifiers held during capture
+// up to the caller (which reflects them in the modifier checkboxes).
+export const KeyInput = ({ code, onCapture }: KeyInputProps) => {
+  const ref = useRef<HTMLInputElement>(null);
+  const [touchpad, setTouchpad] = useState(false);
+
+  // React attaches wheel listeners as passive, so it cannot stop the page scroll; listen natively instead.
+  useEffect(() => {
+    const input = ref.current;
+    if (!input) {
+      return;
+    }
+
+    const onWheel = (e: WheelEvent) => {
+      if (document.activeElement !== input) {
+        return;
+      }
+
+      const result = wheelInputFromEvent(e);
+      if (!result) {
+        return;
+      }
+
       e.preventDefault();
-      e.stopPropagation();
+      setTouchpad(isTouchpadScroll(e));
+      onCapture(result.code, { alt: result.alt, ctrl: result.ctrl, shift: result.shift });
+    };
 
-      if (result === null) {
-        return;
-      }
-      if (result === 'clear') {
-        onCapture('', { alt: false, shift: false, ctrl: false });
-        return;
-      }
+    input.addEventListener('wheel', onWheel, { passive: false });
+    return () => input.removeEventListener('wheel', onWheel);
+  }, [onCapture]);
 
-      onCapture(result.code, { alt: result.alt, shift: result.shift, ctrl: result.ctrl });
-    }}
-  />
-);
+  return (
+    <div className="flex flex-col gap-1">
+      <input
+        className="input input-bordered w-36"
+        onKeyDown={(e) => {
+          const result = captureKey(e);
+          e.preventDefault();
+          e.stopPropagation();
+
+          if (result === null) {
+            return;
+          }
+
+          setTouchpad(false);
+          if (result === 'clear') {
+            onCapture('', { alt: false, ctrl: false, shift: false });
+            return;
+          }
+
+          onCapture(result.code, { alt: result.alt, ctrl: result.ctrl, shift: result.shift });
+        }}
+        placeholder="key or wheel"
+        readOnly
+        ref={ref}
+        type="text"
+        value={displayLabelForCode(code)}
+      />
+      {touchpad && (
+        <span className="text-warning w-36 text-sm">Pages ignore touchpad scrolling; use a mouse wheel.</span>
+      )}
+    </div>
+  );
+};
