@@ -17,7 +17,7 @@ const common = {
   bundle: true,
   sourcemap: false, // set true locally if debugging
   minify: false,
-  target: 'chrome114',
+  target: 'chrome123', // keep in sync with manifest.json minimum_chrome_version
   platform: 'browser',
   legalComments: 'none',
   format: 'iife', // preserve side-effects and simple global init without ESM runtime

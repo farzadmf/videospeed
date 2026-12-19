@@ -101,11 +101,9 @@ function init() {
 function ancestorHostnames() {
   const hostnames = [];
   for (const origin of location.ancestorOrigins ?? []) {
-    try {
+    // A sandboxed or opaque ancestor reports the origin "null".
+    if (URL.canParse(origin)) {
       hostnames.push(new URL(origin).hostname);
-    } catch {
-      // A sandboxed or opaque ancestor reports the origin "null". URL.canParse needs
-      // Chrome 120; we support 111.
     }
   }
 

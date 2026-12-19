@@ -163,7 +163,7 @@ export function runInBackground(task) {
 }
 
 /**
- * Give the page a turn from inside runInBackground() work. Chrome 111 to 128 have
+ * Give the page a turn from inside runInBackground() work. Chrome 123 to 128 have
  * scheduler.postTask but not scheduler.yield; an empty background task has the same
  * effect there.
  * @returns {Promise<void>}
