@@ -143,6 +143,13 @@ export class MediaElementObserver {
       return false;
     }
 
+    // Browsers ignore playbackRate on a MediaStream source and report no error.
+    // The controller would show the wrong speed.
+    if (typeof MediaStream === 'function' && media.srcObject instanceof MediaStream) {
+      logger.debug('[isValidMediaElement] Media rejected: MediaStream source ignores playbackRate');
+      return false;
+    }
+
     // Skip audio elements when audio support is disabled
     if (media.tagName === 'AUDIO') {
       logger.verbose(
