@@ -12,6 +12,17 @@ window.VSC = window.VSC || {};
 const DEEP_SCAN_SLICE_MS = 4;
 const DEEP_SCAN_CLOCK_INTERVAL = 64;
 
+// A live iterator over `root` whose next nextNode() returns the element after `element`.
+function iteratorAt(root, element) {
+  const iterator = (root.ownerDocument || root).createNodeIterator(root, NodeFilter.SHOW_ELEMENT);
+  let cur = iterator.nextNode();
+  while (cur && cur !== element) {
+    cur = iterator.nextNode();
+  }
+
+  return iterator;
+}
+
 export class MediaElementObserver {
   constructor(config, siteHandler) {
     this.config = config;
@@ -76,11 +87,18 @@ export class MediaElementObserver {
 
     while (pending.length > 0) {
       const root = pending.pop();
-      const iterator = (root.ownerDocument || root).createNodeIterator(root, NodeFilter.SHOW_ELEMENT);
 
-      for (let element = iterator.nextNode(); element; element = iterator.nextNode()) {
+      // Blink keeps a live NodeIterator registered on the document until GC, and each one slows every
+      // Node.remove() on the page. Walk element links instead; create an iterator only when the walk must pause,
+      // because only an iterator keeps its place while the page changes the DOM.
+      let iterator = null;
+      let element = root.firstElementChild;
+
+      while (element) {
         const name = element.localName;
-        if (name === 'video' || (name === 'audio' && audioEnabled)) {
+        if (name.startsWith('vsc-')) {
+          // Our own UI: never watch its shadow root.
+        } else if (name === 'video' || (name === 'audio' && audioEnabled)) {
           onMedia(element);
         } else if (element.shadowRoot) {
           onShadowRoot(element.shadowRoot);
@@ -94,21 +112,52 @@ export class MediaElementObserver {
           onCustomElement(element);
         }
 
+        // With an iterator, assume more remains; nextNode() says otherwise after the pause.
+        const next = iterator ? null : dom.nextElementIn(root, element);
+
         // The clock is read every few elements: reading it per element costs more
         // than the walk.
         visited += 1;
-        if (visited % DEEP_SCAN_CLOCK_INTERVAL === 0 && performance.now() - sliceStart >= DEEP_SCAN_SLICE_MS) {
-          await dom.yieldToPage();
-          if (!isActive()) {
+        if (
+          (iterator || next) &&
+          visited % DEEP_SCAN_CLOCK_INTERVAL === 0 &&
+          performance.now() - sliceStart >= DEEP_SCAN_SLICE_MS
+        ) {
+          iterator ??= iteratorAt(root, element);
+          if (!(await this.yieldSlice(isActive))) {
             return false;
           }
           sliceStart = performance.now();
+
+          element = iterator.nextNode();
+          continue;
         }
+
+        element = iterator ? iterator.nextNode() : next;
+      }
+
+      // Small roots finish without reaching a clock check; check between roots too.
+      if (pending.length > 0 && performance.now() - sliceStart >= DEEP_SCAN_SLICE_MS) {
+        if (!(await this.yieldSlice(isActive))) {
+          return false;
+        }
+        sliceStart = performance.now();
       }
     }
 
     logger.debug(`Deep scan visited ${visited} elements`);
     return true;
+  }
+
+  /**
+   * Give the page a turn between deep scan slices.
+   * @param {() => boolean} isActive
+   * @returns {Promise<boolean>} False when the scan must stop
+   * @private
+   */
+  async yieldSlice(isActive) {
+    await dom.yieldToPage();
+    return isActive();
   }
 
   /**

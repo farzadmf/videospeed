@@ -163,6 +163,28 @@ export function runInBackground(task) {
 }
 
 /**
+ * The element after `element` in document order, inside `root` only. Walks element links, so it registers no live
+ * NodeIterator on the document.
+ * @param {Node} root - Element, ShadowRoot or Document that bounds the walk
+ * @param {Element} element - Current element
+ * @param {boolean} [descend=true] - False skips the children of `element`
+ * @returns {Element|null}
+ */
+export function nextElementIn(root, element, descend = true) {
+  if (descend && element.firstElementChild) {
+    return element.firstElementChild;
+  }
+
+  for (let cur = element; cur && cur !== root; cur = cur.parentNode) {
+    if (cur.nextElementSibling) {
+      return cur.nextElementSibling;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Give the page a turn from inside runInBackground() work. Chrome 123 to 128 have
  * scheduler.postTask but not scheduler.yield; an empty background task has the same
  * effect there.
