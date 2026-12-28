@@ -23,9 +23,16 @@ window.VSC.DomUtils.inIframe = inIframe;
 /**
  * Check if the target is a text-entry context, where our shortcuts must not fire.
  * @param {EventTarget} target - Event target
+ * @param {string} key - KeyboardEvent.key of the pressed key
  * @returns {boolean} True if typing context
  */
-export function isTypingContext(target) {
+export function isTypingContext(target, key) {
+  // Players build seek and volume bars from range inputs, which keep focus after a click.
+  // A slider takes no text, only the keys that move it.
+  if (target.nodeName === 'INPUT' && target.type === 'range') {
+    return /^(Arrow|Page|Home$|End$)/.test(key);
+  }
+
   return (
     target.nodeName === 'INPUT' ||
     target.nodeName === 'TEXTAREA' ||

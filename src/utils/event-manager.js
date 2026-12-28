@@ -119,7 +119,7 @@ export class EventManager {
   handleKeyUp(event) {
     // Same check as keydown: with exclusive keys, the page's own keyup listeners on a
     // text field would miss the key.
-    if (dom.isTypingContext(dom.keyOrigin(event))) {
+    if (dom.isTypingContext(dom.keyOrigin(event), event.key)) {
       return;
     }
 
@@ -170,7 +170,7 @@ export class EventManager {
     this.lastKeyEventSignature = eventSignature;
 
     // Ignore keydown event if typing in an input box
-    if (dom.isTypingContext(dom.keyOrigin(event))) {
+    if (dom.isTypingContext(dom.keyOrigin(event), event.key)) {
       return false;
     }
 
